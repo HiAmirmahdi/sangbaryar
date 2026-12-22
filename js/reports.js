@@ -168,28 +168,24 @@ var Reports = (function () {
   }
 
   /* ================= گزارش‌های بخش‌ها ================= */
-  function productionRows(range, device, stone) {
+  function productionRows(range, stone) {
     if (range === null) return [];
     var rk = Store.rangeKeys(range || 'all');
     return Store.get().production.filter(function (r) {
       if (r.date < rk[0] || r.date > rk[1]) return false;
-      if (device && device !== 'all' && r.deviceId !== device) return false;
       if (stone && stone !== 'all' && r.stoneTypeId !== stone) return false;
       return true;
     }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
 
   function productionReport(opts) {
-    var rows = opts.rows || productionRows(opts.range, opts.device, opts.stone);
-    var tTons = 0, tSqm = 0;
-    rows.forEach(function (r) { tTons += Number(r.tons) || 0; tSqm += Number(r.sqm) || 0; });
+    var rows = opts.rows || productionRows(opts.range, opts.stone);
+    var tSqm = 0;
+    rows.forEach(function (r) { tSqm += Number(r.sqm) || 0; });
     var cols = [
       { label: 'ردیف', key: 'no', w: '34px', fmt: function (r, i) { return Jalali.faNum(i + 1); } },
       { label: 'تاریخ', key: 'd', fmt: function (r) { return Jalali.fmt(r.date); } },
-      { label: 'دستگاه', key: 'dv', fmt: function (r) { return esc(Store.deviceName(r.deviceId)); } },
       { label: 'نوع سنگ', key: 'st', fmt: function (r) { return esc(Store.stoneName(r.stoneTypeId)); } },
-      { label: 'وزن کوپ (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 2); } },
-      { label: 'ضریب', key: 'factor', fmt: function (r) { return Jalali.faFloat(r.factor, 2); } },
       { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } },
       { label: 'شیفت', key: 'shift', fmt: function (r) { return esc(r.shift || '—'); } },
       { label: 'توضیح', key: 'note', fmt: function (r) { return esc(r.note || ''); } }
@@ -197,44 +193,39 @@ var Reports = (function () {
     var pages = buildTablePages({
       title: 'گزارش آنالیز تولید',
       rangeText: rangeText(opts.range),
-      filters: 'دستگاه: ' + (opts.device && opts.device !== 'all' ? esc(Store.byId('devices', opts.device) ? Store.byId('devices', opts.device).name : 'همه') : 'همه') +
-        ' | نوع سنگ: ' + (opts.stone && opts.stone !== 'all' ? esc(Store.byId('stoneTypes', opts.stone) ? Store.byId('stoneTypes', opts.stone).name : 'همه') : 'همه'),
-      chips: ['تعداد رکورد: ' + Jalali.faNum(rows.length), 'جمع وزن کوپ: ' + Jalali.faFloat(tTons, 1) + ' تن', 'جمع متراژ: ' + Jalali.faFloat(tSqm, 1) + ' م²', 'میانگین: ' + (tTons ? Jalali.faFloat(tSqm / tTons, 1) : '—') + ' م²/تن'],
+      filters: 'نوع سنگ: ' + (opts.stone && opts.stone !== 'all' ? esc(Store.byId('stoneTypes', opts.stone) ? Store.byId('stoneTypes', opts.stone).name : 'همه') : 'همه'),
+      chips: ['تعداد رکورد: ' + Jalali.faNum(rows.length), 'جمع متراژ: ' + Jalali.faFloat(tSqm, 1) + ' م²', 'میانگین هر رکورد: ' + (rows.length ? Jalali.faFloat(tSqm / rows.length, 1) : '—') + ' م²'],
       cols: cols, rows: rows,
-      totRow: { no: '', d: 'جمع کل', dv: '', st: '', tons: Jalali.faFloat(tTons, 1), factor: '', sqm: Jalali.faFloat(tSqm, 1), shift: '', note: '' }
+      totRow: { no: '', d: 'جمع کل', st: '', sqm: Jalali.faFloat(tSqm, 1), shift: '', note: '' }
     });
     return pagesToPDF(pages, 'گزارش-تولید-' + Jalali.todayKey() + '.pdf');
   }
 
-  function byDeviceReport(opts) {
-    var rows = productionRows(opts.range, opts.device, opts.stone);
-    var data = Store.get().devices.map(function (d) {
-      var rr = rows.filter(function (r) { return r.deviceId === d.id; });
-      return {
-        name: d.name, status: d.status, n: rr.length,
-        tons: rr.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0),
-        sqm: rr.reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0)
-      };
-    }).filter(function (x) { return x.n > 0; });
+  /* ================= گزارش تعمیرات و نگهداری ================= */
+  function maintsReport(opts) {
+    var rk = Store.rangeKeys(opts && opts.range || 'all');
+    var rows = Store.get().maints.filter(function (x) { return x.date >= rk[0] && x.date <= rk[1]; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; })
+      .map(function (x) {
+        var d = Store.byId('devices', x.deviceId);
+        return { date: x.date, dev: d ? d.name : 'دستگاه حذف‌شده', type: x.type, person: x.person, desc: x.desc };
+      });
+    var nRep = rows.filter(function (r) { return r.type === 'تعمیرات'; }).length;
     var cols = [
-      { label: 'دستگاه', key: 'name', fmt: function (r) { return esc(r.name); } },
-      { label: 'وضعیت', key: 'status', fmt: function (r) { return esc(r.status); } },
-      { label: 'تعداد رکورد', key: 'n', fmt: function (r) { return Jalali.faNum(r.n); } },
-      { label: 'وزن کوپ (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } },
-      { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } },
-      { label: 'میانگین م²/تن', key: 'avg', fmt: function (r) { return r.tons ? Jalali.faFloat(r.sqm / r.tons, 1) : '—'; } }
+      { label: 'ردیف', key: 'no', w: '34px', fmt: function (r, i) { return Jalali.faNum(i + 1); } },
+      { label: 'تاریخ', key: 'd', fmt: function (r) { return Jalali.fmt(r.date); } },
+      { label: 'دستگاه', key: 'dev', fmt: function (r) { return esc(r.dev); } },
+      { label: 'نوع رخداد', key: 'tp', fmt: function (r) { return '<b>' + esc(r.type) + '</b>'; } },
+      { label: 'مسئول', key: 'person', fmt: function (r) { return esc(r.person || '—'); } },
+      { label: 'توضیحات', key: 'desc', fmt: function (r) { return esc(r.desc || ''); } }
     ];
-    var tN = data.reduce(function (a, x) { return a + x.n; }, 0);
-    var tTons = data.reduce(function (a, x) { return a + x.tons; }, 0);
-    var tSqm = data.reduce(function (a, x) { return a + x.sqm; }, 0);
     var pages = buildTablePages({
-      title: 'گزارش تولید به تفکیک دستگاه',
-      rangeText: rangeText(opts.range), filters: '',
-      chips: ['دستگاه‌های دارای تولید: ' + Jalali.faNum(data.length)],
-      cols: cols, rows: data,
-      totRow: { name: 'جمع کل', status: '', n: Jalali.faNum(tN), tons: Jalali.faFloat(tTons, 1), sqm: Jalali.faFloat(tSqm, 1), avg: tTons ? Jalali.faFloat(tSqm / tTons, 1) : '' }
+      title: 'گزارش تعمیرات و نگهداری دستگاه‌ها',
+      rangeText: rangeText(opts && opts.range || 'all'), filters: '',
+      chips: ['تعداد رخداد: ' + Jalali.faNum(rows.length), 'تعمیرات: ' + Jalali.faNum(nRep), 'نگهداری: ' + Jalali.faNum(rows.length - nRep)],
+      cols: cols, rows: rows, totRow: null
     });
-    return pagesToPDF(pages, 'گزارش-تولید-دستگاه‌ها-' + Jalali.todayKey() + '.pdf');
+    return pagesToPDF(pages, 'گزارش-تعمیرات-نگهداری-' + Jalali.todayKey() + '.pdf');
   }
 
   function stockReport() {
@@ -324,17 +315,18 @@ var Reports = (function () {
   function devicesReport() {
     var D = Store.get();
     var rows = D.devices.map(function (d) {
-      var rr = D.production.filter(function (p) { return p.deviceId === d.id; });
-      var last = rr.reduce(function (a, r) { return (!a || r.date > a) ? r.date : a; }, null);
-      return { name: d.name, model: d.model, status: d.status, tons: rr.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), sqm: rr.reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0), last: last ? Jalali.fmt(last) : '—', note: d.note };
+      var ms = D.maints.filter(function (x) { return x.deviceId === d.id; });
+      var nRep = ms.filter(function (x) { return x.type === 'تعمیرات'; }).length;
+      var last = ms.reduce(function (a, x) { return (!a || x.date > a) ? x.date : a; }, null);
+      return { name: d.name, model: d.model, status: d.status, nRep: nRep, nMaint: ms.length - nRep, last: last ? Jalali.fmt(last) : '—', note: d.note };
     });
     var cols = [
       { label: 'دستگاه', key: 'name', fmt: function (r) { return esc(r.name); } },
       { label: 'مدل / مشخصات', key: 'model', fmt: function (r) { return esc(r.model || '—'); } },
       { label: 'وضعیت', key: 'status', fmt: function (r) { return esc(r.status); } },
-      { label: 'تولید کل (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } },
-      { label: 'تولید کل (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } },
-      { label: 'آخرین تولید', key: 'last', fmt: function (r) { return r.last; } },
+      { label: 'تعمیرات', key: 'nRep', fmt: function (r) { return Jalali.faNum(r.nRep); } },
+      { label: 'نگهداری', key: 'nMaint', fmt: function (r) { return Jalali.faNum(r.nMaint); } },
+      { label: 'آخرین رخداد', key: 'last', fmt: function (r) { return r.last; } },
       { label: 'توضیح', key: 'note', fmt: function (r) { return esc(r.note || ''); } }
     ];
     var pages = buildTablePages({
@@ -348,28 +340,29 @@ var Reports = (function () {
 
   function overviewReport(opts) {
     var D = Store.get();
-    var rows = productionRows(opts.range, opts.device, opts.stone);
-    var tTons = rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0);
+    var rows = productionRows(opts.range, opts.stone);
     var tSqm = rows.reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0);
     var months = (function () {
       var nowKey = Jalali.todayKey(), out = [];
       for (var i = 5; i >= 0; i--) {
         var k = Jalali.addMonths(nowKey, -i), p = Jalali.fromKey(k);
-        out.push({ label: p.jy + '/' + (p.jm < 10 ? '0' : '') + p.jm + ' ' + Jalali.MONTHS[p.jm - 1], key: k.slice(0, 8), tons: 0, sqm: 0 });
+        out.push({ label: p.jy + '/' + (p.jm < 10 ? '0' : '') + p.jm + ' ' + Jalali.MONTHS[p.jm - 1], key: k.slice(0, 8), n: 0, sqm: 0 });
       }
       var idx = {}; out.forEach(function (o, i) { idx[o.key] = i; });
-      rows.forEach(function (r) { var i = idx[r.date.slice(0, 8)]; if (i !== undefined) { out[i].tons += Number(r.tons) || 0; out[i].sqm += Number(r.sqm) || 0; } });
+      rows.forEach(function (r) { var i = idx[r.date.slice(0, 8)]; if (i !== undefined) { out[i].n += 1; out[i].sqm += Number(r.sqm) || 0; } });
       return out;
     })();
     var low = D.items.filter(function (it) { var s = Store.stockOf(it.id); return (Number(it.minQty) || 0) > 0 && s.balance <= (Number(it.minQty) || 0); });
     var openRems = Store.sortReminders(D.reminders.filter(function (r) { return !r.done; })).slice(0, 8);
     var urgent = D.reminders.filter(function (r) { return !r.done && Jalali.daysFromToday(r.date) <= 0; }).length;
+    var coupTons = D.coups.filter(function (c) { return c.status === 'در انبار'; }).reduce(function (a, c) { return a + (Number(c.tons) || 0); }, 0);
+    var palSqm = D.pallets.reduce(function (a, p) { return a + p.items.reduce(function (b, it) { return b + (Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000; }, 0); }, 0);
 
     var kpis = [
       ['متراژ تولید بازه', Jalali.faFloat(tSqm, 1) + ' م²'],
-      ['وزن کوپ بازه', Jalali.faFloat(tTons, 1) + ' تن'],
       ['تعداد رکورد تولید', Jalali.faNum(rows.length)],
-      ['دستگاه‌های فعال', Jalali.faNum(D.devices.filter(function (d) { return d.status === 'فعال'; }).length) + ' از ' + Jalali.faNum(D.devices.length)],
+      ['خروجی فرآوری (کل پالت‌ها)', Jalali.faFloat(palSqm, 1) + ' م²'],
+      ['وزن کوپ در انبار', Jalali.faFloat(coupTons, 1) + ' تن'],
       ['یادآوری فوری', Jalali.faNum(urgent)],
       ['کالای زیر حد هشدار', Jalali.faNum(low.length)]
     ];
@@ -378,23 +371,23 @@ var Reports = (function () {
     p1.insertAdjacentHTML('beforeend', '<div class="pdf-kpis">' + kpis.map(function (k) { return '<div class="pdf-kpi"><div class="l">' + k[0] + '</div><div class="v">' + k[1] + '</div></div>'; }).join('') + '</div>');
     p1.insertAdjacentHTML('beforeend', '<div class="pdf-sec">تولید ماهانه (۶ ماه اخیر)</div>');
     p1.insertAdjacentHTML('beforeend', tableHTML(
-      [{ label: 'ماه', key: 'label' }, { label: 'وزن کوپ (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } }, { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } }],
+      [{ label: 'ماه', key: 'label' }, { label: 'تعداد رکورد', key: 'n', fmt: function (r) { return Jalali.faNum(r.n); } }, { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } }],
       months,
-      { label: 'جمع', tons: Jalali.faFloat(months.reduce(function (a, m) { return a + m.tons; }, 0), 1), sqm: Jalali.faFloat(months.reduce(function (a, m) { return a + m.sqm; }, 0), 1) }
+      { label: 'جمع', n: Jalali.faNum(months.reduce(function (a, m) { return a + m.n; }, 0)), sqm: Jalali.faFloat(months.reduce(function (a, m) { return a + m.sqm; }, 0), 1) }
     ));
     var perStone = D.stoneTypes.map(function (s) {
-      return { name: s.name, factor: s.factor, v: rows.filter(function (r) { return r.stoneTypeId === s.id; }).reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0) };
+      return { name: s.name, v: rows.filter(function (r) { return r.stoneTypeId === s.id; }).reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0) };
     }).filter(function (x) { return x.v > 0; });
     if (perStone.length) {
       p1.insertAdjacentHTML('beforeend', '<div class="pdf-sec">سهم انواع سنگ</div>');
       p1.insertAdjacentHTML('beforeend', tableHTML(
-        [{ label: 'نوع سنگ', key: 'name', fmt: function (r) { return esc(r.name); } }, { label: 'ضریب (م²/تن)', key: 'factor', fmt: function (r) { return Jalali.faFloat(r.factor, 1); } }, { label: 'متراژ (م²)', key: 'v', fmt: function (r) { return Jalali.faFloat(r.v, 1); } }, { label: 'سهم', key: 'pct', fmt: function (r) { return Jalali.faNum(Math.round(r.v * 100 / Math.max(1, perStone.reduce(function (a, x) { return a + x.v; }, 0)))) + '٪'; } }],
+        [{ label: 'نوع سنگ', key: 'name', fmt: function (r) { return esc(r.name); } }, { label: 'متراژ (م²)', key: 'v', fmt: function (r) { return Jalali.faFloat(r.v, 1); } }, { label: 'سهم', key: 'pct', fmt: function (r) { return Jalali.faNum(Math.round(r.v * 100 / Math.max(1, perStone.reduce(function (a, x) { return a + x.v; }, 0)))) + '٪'; } }],
         perStone, null
       ));
     }
     var pages = [p1];
 
-    var p2 = pageShell({ title: 'گزارش کلی مدیریتی — انبار و یادآوری', rangeText: rangeText(opts.range), filters: '' });
+    var p2 = pageShell({ title: 'گزارش کلی مدیریتی — انبار، دستگاه‌ها و یادآوری', rangeText: rangeText(opts.range), filters: '' });
     p2.insertAdjacentHTML('beforeend', '<div class="pdf-sec">هشدار موجودی انبار</div>');
     p2.insertAdjacentHTML('beforeend', low.length ? tableHTML(
       [{ label: 'کالا', key: 'n', fmt: function (r) { return esc(r.n); } }, { label: 'انبار', key: 'w', fmt: function (r) { return esc(r.w); } }, { label: 'موجودی', key: 'b', fmt: function (r) { return Jalali.faFloat(r.b, 1); } }, { label: 'حد هشدار', key: 'm', fmt: function (r) { return Jalali.faFloat(r.m, 0); } }],
@@ -407,8 +400,11 @@ var Reports = (function () {
     ) : '<p style="color:#8a97ab;font-size:12.5px">یادآوری بازی وجود ندارد.</p>');
     p2.insertAdjacentHTML('beforeend', '<div class="pdf-sec">وضعیت دستگاه‌ها</div>');
     p2.insertAdjacentHTML('beforeend', tableHTML(
-      [{ label: 'دستگاه', key: 'n', fmt: function (r) { return esc(r.n); } }, { label: 'وضعیت', key: 's', fmt: function (r) { return esc(r.s); } }, { label: 'تولید بازه (م²)', key: 'v', fmt: function (r) { return Jalali.faFloat(r.v, 1); } }],
-      D.devices.map(function (d) { return { n: d.name, s: d.status, v: rows.filter(function (r) { return r.deviceId === d.id; }).reduce(function (a, r) { return a + (Number(r.sqm) || 0); }, 0) }; }), null
+      [{ label: 'دستگاه', key: 'n', fmt: function (r) { return esc(r.n); } }, { label: 'وضعیت', key: 's', fmt: function (r) { return esc(r.s); } }, { label: 'تعمیرات', key: 'r', fmt: function (r) { return Jalali.faNum(r.r); } }, { label: 'نگهداری', key: 'm', fmt: function (r) { return Jalali.faNum(r.m); } }],
+      D.devices.map(function (d) {
+        var ms = D.maints.filter(function (x) { return x.deviceId === d.id; });
+        return { n: d.name, s: d.status, r: ms.filter(function (x) { return x.type === 'تعمیرات'; }).length, m: ms.filter(function (x) { return x.type === 'نگهداری'; }).length };
+      }), null
     ));
     pages.push(p2);
     pages.forEach(function (el, i) { finishPage(el, i + 1, pages.length); });
@@ -419,24 +415,20 @@ var Reports = (function () {
   function coupsReport() {
     var rows = Store.get().coups.map(function (c) {
       return {
-        code: c.code, date: c.date, st: Store.stoneName(c.stoneTypeId), sort: c.sort || '—',
+        code: c.code, date: c.date, st: Store.stoneName(c.stoneTypeId),
         dims: Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H),
         tons: c.tons,
-        sqm: Math.round((Number(c.tons) || 0) * (Store.stoneFactor(c.stoneTypeId) || 0) * 10) / 10,
         status: c.status, cut: c.cutDate ? Jalali.fmt(c.cutDate) : '—'
       };
     });
     var inS = rows.filter(function (r) { return r.status === 'در انبار'; });
     var wIn = inS.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0);
-    var sqIn = inS.reduce(function (a, r) { return a + r.sqm; }, 0);
     var cols = [
       { label: 'کد کوپ', key: 'code', fmt: function (r) { return '<b>' + esc(r.code) + '</b>'; } },
       { label: 'تاریخ ورود', key: 'date', fmt: function (r) { return Jalali.fmt(r.date); } },
       { label: 'نوع سنگ', key: 'st', fmt: function (r) { return esc(r.st); } },
-      { label: 'سورت / رنگ', key: 'sort', fmt: function (r) { return esc(r.sort); } },
       { label: 'ابعاد (cm)', key: 'dims', fmt: function (r) { return r.dims; } },
       { label: 'وزن (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } },
-      { label: 'متراژ تخمینی (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } },
       { label: 'وضعیت', key: 'status', fmt: function (r) { return esc(r.status) + (r.cut !== '—' ? ' — ' + r.cut : ''); } }
     ];
     var pages = buildTablePages({
@@ -445,16 +437,15 @@ var Reports = (function () {
       chips: [
         'تعداد کل کوپ: ' + Jalali.faNum(rows.length),
         'در انبار: ' + Jalali.faNum(inS.length),
-        'وزن در انبار: ' + Jalali.faFloat(wIn, 1) + ' تن',
-        'متراژ تخمینی قابل تولید: ' + Jalali.faFloat(sqIn, 1) + ' م²'
+        'وزن در انبار: ' + Jalali.faFloat(wIn, 1) + ' تن'
       ],
       cols: cols, rows: rows,
-      totRow: { code: 'جمع کل', date: '', st: '', sort: '', dims: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 1), sqm: Jalali.faFloat(rows.reduce(function (a, r) { return a + r.sqm; }, 0), 1), status: '', cut: '' }
+      totRow: { code: 'جمع کل', date: '', st: '', dims: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 1), status: '', cut: '' }
     });
     return pagesToPDF(pages, 'گزارش-انبار-کوپ-' + Jalali.todayKey() + '.pdf');
   }
 
-  /* ================= گزارش پالت‌های فرآوری ================= */
+  /* ================= گزارش وضعیت پالت‌ها ================= */
   function palletSqmOf(p) {
     return Math.round(p.items.reduce(function (a, it) {
       return a + (Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000;
@@ -473,7 +464,7 @@ var Reports = (function () {
     var tSqm = rows.reduce(function (a, r) { return a + r.sqm; }, 0);
     var tN = rows.reduce(function (a, r) { return a + r.n; }, 0);
     var pages = buildTablePages({
-      title: 'گزارش فرآوری (پالت‌های آهنی)',
+      title: 'گزارش وضعیت پالت‌ها',
       rangeText: rangeText(opts && opts.range || 'all'), filters: '',
       chips: [
         'تعداد پالت: ' + Jalali.faNum(rows.length),
@@ -515,7 +506,7 @@ var Reports = (function () {
         totRow: { code: 'جمع', dims: '', qty: Jalali.faNum(tN), sqm: Jalali.faFloat(tSqm, 2) }
       }));
     }
-    return pagesToPDF(pages, 'گزارش-فرآوری-پالت‌ها-' + Jalali.todayKey() + '.pdf');
+    return pagesToPDF(pages, 'گزارش-وضعیت-پالت‌ها-' + Jalali.todayKey() + '.pdf');
   }
 
   /* ================= پشتیبان‌گیری ================= */
@@ -537,7 +528,7 @@ var Reports = (function () {
   return {
     initStyles: initStyles,
     productionReport: productionReport,
-    byDeviceReport: byDeviceReport,
+    maintsReport: maintsReport,
     stockReport: stockReport,
     txnsReport: txnsReport,
     remindersReport: remindersReport,

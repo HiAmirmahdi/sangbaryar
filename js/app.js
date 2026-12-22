@@ -30,7 +30,10 @@ var App = (function () {
     menu: svg('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>'),
     x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     archive: svg('<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
-    layers: svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>')
+    layers: svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
+    moon: svg('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'),
+    wrench: svg('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>')
   };
   function injectIcons() {
     $all('[data-ico]').forEach(function (el) {
@@ -105,10 +108,10 @@ var App = (function () {
   var ui = {
     page: 'dashboard',
     search: '',
-    prodRange: 'all', prodFDevice: 'all', prodFStone: 'all',
+    prodRange: 'all', prodFStone: 'all',
     txnRange: 'all', txnFType: 'all', txnFItem: 'all',
     remFilter: 'open',
-    repRange: 'all', repFDevice: 'all', repFStone: 'all',
+    repRange: 'all', repFStone: 'all',
     coupFilter: 'all', coupFStone: 'all',
     charts: {}
   };
@@ -153,20 +156,19 @@ var App = (function () {
   }
   function monthTotals() {
     var months = monthSeries(7); // ماه جاری + ۶ ماه قبل
-    var res = months.map(function (m) { return { label: m.label, key: m.key, sqm: 0, tons: 0 }; });
+    var res = months.map(function (m) { return { label: m.label, key: m.key, sqm: 0 }; });
     var idx = {};
     res.forEach(function (r, i) { idx[r.key.slice(0, 8)] = i; });
     Store.get().production.forEach(function (p) {
       var i = idx[p.date.slice(0, 8)];
-      if (i !== undefined) { res[i].sqm += Number(p.sqm) || 0; res[i].tons += Number(p.tons) || 0; }
+      if (i !== undefined) res[i].sqm += Number(p.sqm) || 0;
     });
     return res;
   }
-  function rangeRows(rows, range, fDevice, fStone) {
+  function rangeRows(rows, range, fStone) {
     var rk = Store.rangeKeys(range);
     return rows.filter(function (r) {
       if (r.date < rk[0] || r.date > rk[1]) return false;
-      if (fDevice && fDevice !== 'all' && r.deviceId !== fDevice) return false;
       if (fStone && fStone !== 'all' && r.stoneTypeId !== fStone) return false;
       return true;
     });
@@ -187,10 +189,7 @@ var App = (function () {
     });
   }
 
-  /* ---------- محاسبات انبار کوپ و پالت فرآوری ---------- */
-  function coupSqmEst(c) {
-    return Math.round((Number(c.tons) || 0) * (Store.stoneFactor(c.stoneTypeId) || 0) * 10) / 10;
-  }
+  /* ---------- محاسبات پالت فرآوری ---------- */
   function palletSqm(p) {
     return Math.round((p.items || []).reduce(function (a, it) {
       return a + (Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000;
@@ -199,8 +198,9 @@ var App = (function () {
 
   function renderDashboard() {
     var D = Store.get();
+    var C = themeCols();
     var months = monthTotals();
-    var cur = months[months.length - 1], prev = months[months.length - 2] || { sqm: 0, tons: 0 };
+    var cur = months[months.length - 1], prev = months[months.length - 2] || { sqm: 0 };
     var urgent = D.reminders.filter(function (r) { return !r.done && Jalali.daysFromToday(r.date) <= 0; }).length;
     var low = lowStockItems();
     var active = D.devices.filter(function (d) { return d.status === 'فعال'; }).length;
@@ -211,10 +211,13 @@ var App = (function () {
       if (p === 0) return { cls: 'flat', txt: 'بدون تغییر' };
       return { cls: p > 0 ? 'up' : 'down', txt: (p > 0 ? '▲ +' : '▼ −') + Jalali.faNum(Math.abs(p)) + '٪' };
     }
-    var d1 = delta(cur.sqm, prev.sqm), d2 = delta(cur.tons, prev.tons);
+    var d1 = delta(cur.sqm, prev.sqm);
     var thisMonth = Jalali.todayKey().slice(0, 8);
+    var prevMonth = Jalali.addMonths(thisMonth, -1).slice(0, 8);
     var palM = sum(D.pallets.filter(function (p) { return p.date.slice(0, 8) === thisMonth; }), palletSqm);
-    var palPrevM = sum(D.pallets.filter(function (p) { return p.date.slice(0, 8) === Jalali.addMonths(thisMonth, -1).slice(0, 8); }), palletSqm);
+    var palPrevM = sum(D.pallets.filter(function (p) { return p.date.slice(0, 8) === prevMonth; }), palletSqm);
+    var coupT = sum(D.coups.filter(function (c) { return c.date.slice(0, 8) === thisMonth; }), function (c) { return c.tons; });
+    var coupPrevT = sum(D.coups.filter(function (c) { return c.date.slice(0, 8) === prevMonth; }), function (c) { return c.tons; });
     var pastel = {
       blue: 'background:var(--primary-soft);color:var(--primary)',
       green: 'background:var(--green-soft);color:var(--green)',
@@ -224,7 +227,7 @@ var App = (function () {
     $('#kpiGrid').innerHTML = [
       kpi('gauge', pastel.blue, 'متراژ تولید این ماه', Jalali.faFloat(cur.sqm, 1) + ' <small style="font-size:13px">م²</small>', d1, 'نسبت به ماه قبل'),
       kpi('layers', pastel.orange, 'فرآوری این ماه (پالت)', Jalali.faFloat(palM, 2) + ' <small style="font-size:13px">م²</small>', delta(palM, palPrevM), 'خروجی پالت‌های آهنی'),
-      kpi('box', pastel.green, 'وزن کوپ این ماه', Jalali.faFloat(cur.tons, 1) + ' <small style="font-size:13px">تن</small>', d2, 'نسبت به ماه قبل'),
+      kpi('archive', pastel.green, 'ورودی کوپ این ماه', Jalali.faFloat(coupT, 1) + ' <small style="font-size:13px">تن</small>', delta(coupT, coupPrevT), 'ثبت‌شده در انبار کوپ'),
       kpi('archive', pastel.purple, 'انبار کوپ', Jalali.faNum(D.coups.filter(function (c) { return c.status === 'در انبار'; }).length) + ' <small style="font-size:13px">کوپ</small>', { cls: 'flat', txt: Jalali.faFloat(sum(D.coups.filter(function (c) { return c.status === 'در انبار'; }), function (c) { return c.tons; }), 1) + ' تن' }, 'آماده برش'),
       kpi('bell', pastel.orange, 'یادآوری‌های فوری', Jalali.faNum(urgent), { cls: 'flat', txt: 'گذشته و امروز' }, 'در انتظار پیگیری'),
       kpi('db', pastel.purple, 'هشدار موجودی انبار', Jalali.faNum(low.length), { cls: 'flat', txt: 'کالای زیر حد' }, 'نیازمند سفارش'),
@@ -233,50 +236,41 @@ var App = (function () {
 
     $('#todayChip').textContent = Jalali.longToday();
 
-    // نمودار روند
+    // نمودار روند — متراژ ماهانه
     var labels = months.slice(1).map(function (m) { return m.label; });
     makeChart('chTrend', {
       type: 'bar',
       data: {
         labels: labels,
         datasets: [
-          { type: 'line', label: 'متراژ (م²)', data: months.slice(1).map(function (m) { return Math.round(m.sqm * 10) / 10; }), borderColor: '#FFC500', backgroundColor: 'rgba(255,197,0,.14)', fill: true, tension: .4, borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#FFC500', yAxisID: 'y1' },
-          { label: 'وزن کوپ (تن)', data: months.slice(1).map(function (m) { return Math.round(m.tons * 10) / 10; }), backgroundColor: '#2fd583', borderRadius: 8, maxBarThickness: 34, yAxisID: 'y' }
+          { label: 'متراژ (م²)', data: months.slice(1).map(function (m) { return Math.round(m.sqm * 10) / 10; }), backgroundColor: C.cols[0], borderRadius: 8, maxBarThickness: 40 }
         ]
       },
-      options: chartOpts({
-        y: { position: 'right', title: 'تن' },
-        y1: { position: 'left', title: 'متر مربع', grid: { drawOnChartArea: false } }
-      })
+      options: chartOpts({ y: { position: 'right', title: 'متر مربع' } })
     });
 
-    // تولید بر اساس دستگاه (۶ ماه اخیر)
-    var rk6 = Store.rangeKeys('6m');
-    var rows6 = D.production.filter(function (p) { return p.date >= rk6[0] && p.date <= rk6[1]; });
-    var perDev = D.devices.map(function (d) {
-      return { name: d.name, v: sum(rows6.filter(function (r) { return r.deviceId === d.id; }), function (r) { return r.sqm; }) };
-    }).sort(function (a, b) { return b.v - a.v; });
-    var maxD = perDev.length ? perDev[0].v : 1;
-    var cols = ['#FFC500', '#2fd583', '#ff8a3d', '#a78bfa', '#38bdf8', '#f472b6'];
-    $('#devBars').innerHTML = perDev.length ? perDev.map(function (x, i) {
-      var pc = maxD ? Math.round(x.v / maxD * 100) : 0;
-      return '<div class="bar-row"><div class="bar-top"><i class="dot" style="background:' + cols[i % 6] + '"></i><span class="bar-name">' + esc(x.name) + '</span><span class="bar-val">' + Jalali.faFloat(x.v, 0) + ' م²</span></div><div class="bar-track"><div class="bar-fill" style="width:' + pc + '%;background:' + cols[i % 6] + '"></div></div></div>';
-    }).join('') : '<p class="muted-sm">تولیدی ثبت نشده است.</p>';
+    // فرآوری اخیر
+    var ps = D.pallets.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
+    $('#dashPal').innerHTML = ps.length ? ps.map(function (p) {
+      return '<div class="mini-item"><i class="mini-dot" style="background:' + C.cols[0] + '"></i><div><div class="t">' + esc(p.code) + ' — ' + Jalali.faFloat(palletSqm(p), 2) + ' م²</div><div class="d">' + Jalali.fmt(p.date) + ' — ' + esc(Store.stoneName(p.stoneTypeId)) + ' — ' + Jalali.faNum(p.items.reduce(function (a, it) { return a + (Number(it.qty) || 0); }, 0)) + ' سنگ</div></div></div>';
+    }).join('') : '<p class="muted-sm">پالتی ثبت نشده است.</p>';
 
     // دونات‌ها
+    var rk6 = Store.rangeKeys('6m');
+    var rows6 = D.production.filter(function (p) { return p.date >= rk6[0] && p.date <= rk6[1]; });
     var perStone = D.stoneTypes.map(function (s) {
       return { name: s.name, v: sum(rows6.filter(function (r) { return r.stoneTypeId === s.id; }), function (r) { return r.sqm; }) };
     }).filter(function (x) { return x.v > 0; });
     makeChart('chStone', {
       type: 'doughnut',
-      data: { labels: perStone.map(function (x) { return x.name; }), datasets: [{ data: perStone.map(function (x) { return Math.round(x.v); }), backgroundColor: cols, borderWidth: 3, borderColor: '#14161a' }] },
+      data: { labels: perStone.map(function (x) { return x.name; }), datasets: [{ data: perStone.map(function (x) { return Math.round(x.v); }), backgroundColor: C.cols, borderWidth: 3, borderColor: C.card }] },
       options: doughnutOpts()
     });
-    var stMap = { 'فعال': '#2fd583', 'توقف': '#f5a623', 'تعمیرات': '#ff5a5a' };
+    var stMap = { 'فعال': C.green, 'توقف': C.orange, 'تعمیرات': C.red };
     var devStatus = ['فعال', 'توقف', 'تعمیرات'].map(function (s) { return { name: s, v: D.devices.filter(function (d) { return d.status === s; }).length }; }).filter(function (x) { return x.v > 0; });
     makeChart('chDevice', {
       type: 'doughnut',
-      data: { labels: devStatus.map(function (x) { return x.name; }), datasets: [{ data: devStatus.map(function (x) { return x.v; }), backgroundColor: devStatus.map(function (x) { return stMap[x.name]; }), borderWidth: 3, borderColor: '#14161a' }] },
+      data: { labels: devStatus.map(function (x) { return x.name; }), datasets: [{ data: devStatus.map(function (x) { return x.v; }), backgroundColor: devStatus.map(function (x) { return stMap[x.name]; }), borderWidth: 3, borderColor: C.card }] },
       options: doughnutOpts()
     });
 
@@ -284,7 +278,7 @@ var App = (function () {
     var open = Store.sortReminders(D.reminders.filter(function (r) { return !r.done; })).slice(0, 5);
     $('#dashRems').innerHTML = open.length ? open.map(function (r) {
       var st = remStatus(r);
-      var dotc = st.cls === 'st-danger' ? '#ff5a5a' : st.cls === 'st-warn' ? '#f5a623' : st.cls === 'st-mid' ? '#e9c93d' : '#FFC500';
+      var dotc = st.cls === 'st-danger' ? C.red : st.cls === 'st-warn' ? C.orange : st.cls === 'st-mid' ? C.mid : C.cols[0];
       return '<div class="mini-item"><i class="mini-dot" style="background:' + dotc + '"></i><div><div class="t">' + esc(r.title) + (r.importance === 'مهم' ? ' <span class="status-pill st-danger">مهم</span>' : '') + '</div><div class="d">' + Jalali.fmt(r.date) + ' — ' + st.label + '</div></div></div>';
     }).join('') : '<p class="muted-sm">یادآوری بازی ندارید. ✅</p>';
 
@@ -293,10 +287,43 @@ var App = (function () {
     $('#stockBars').innerHTML = lows.length ? lows.map(function (it) {
       var s = Store.stockOf(it.id), min = Number(it.minQty) || 1;
       var pc = Math.max(4, Math.min(100, Math.round(s.balance / min * 100)));
-      return '<div class="bar-row"><div class="bar-top"><i class="dot" style="background:#ef4444"></i><span class="bar-name">' + esc(it.name) + '</span><span class="bar-val" style="color:#ef4444">' + Jalali.faFloat(s.balance, 1) + ' از ' + Jalali.faFloat(min, 0) + ' ' + esc(it.unit) + '</span></div><div class="bar-track"><div class="bar-fill" style="width:' + pc + '%;background:#ef4444"></div></div></div>';
+      return '<div class="bar-row"><div class="bar-top"><i class="dot" style="background:' + C.red + '"></i><span class="bar-name">' + esc(it.name) + '</span><span class="bar-val" style="color:' + C.red + '">' + Jalali.faFloat(s.balance, 1) + ' از ' + Jalali.faFloat(min, 0) + ' ' + esc(it.unit) + '</span></div><div class="bar-track"><div class="bar-fill" style="width:' + pc + '%;background:' + C.red + '"></div></div></div>';
     }).join('') : '<p class="muted-sm">همه کالاها بالای حد هشدار هستند. ✅</p>';
 
     updateBadges();
+  }
+
+  /* ---------- تم روز/شب ---------- */
+  function isDark() { return document.documentElement.classList.contains('dark'); }
+  function themeCols() {
+    if (isDark()) return {
+      cols: ['#FFC500', '#2fd583', '#ff8a3d', '#a78bfa', '#38bdf8', '#f472b6'],
+      text: '#aeb7c4', grid: '#242a33', card: '#14161a',
+      tipBg: '#22262d', tipLine: '#3a3f4a',
+      green: '#2fd583', orange: '#f5a623', red: '#ff5a5a', mid: '#e9c93d', amber: '#FFC500'
+    };
+    return {
+      cols: ['#e0b000', '#0e9f5f', '#e8833a', '#7a5cd0', '#3b9dd4', '#d5589e'],
+      text: '#556274', grid: '#e5e9f0', card: '#ffffff',
+      tipBg: '#ffffff', tipLine: '#e3e7ee',
+      green: '#0e9f5f', orange: '#c07c00', red: '#d94848', mid: '#9a7500', amber: '#e0b000'
+    };
+  }
+  function applyTheme() {
+    var t = Store.get().settings.theme || 'light';
+    document.documentElement.classList.toggle('dark', t === 'dark');
+    var b = $('#themeBtn');
+    if (b) {
+      b.innerHTML = t === 'dark' ? ICONS.sun : ICONS.moon;
+      b.title = t === 'dark' ? 'تغییر به حالت روز' : 'تغییر به حالت شب';
+    }
+  }
+  function setTheme(t) {
+    Store.get().settings.theme = t;
+    Store.save();
+    applyTheme();
+    rerenderCurrent();
+    toast(t === 'dark' ? 'حالت شب فعال شد.' : 'حالت روز فعال شد.', 'ok');
   }
 
   function kpi(ico, icoStyle, label, value, delta, cap) {
@@ -314,8 +341,7 @@ var App = (function () {
     var o = chartBase();
     o.scales = {
       x: { position: 'bottom', grid: { display: false }, reverse: true },
-      y: scales && scales.y || { position: 'right' },
-      y1: scales && scales.y1 || { position: 'left' }
+      y: scales && scales.y || { position: 'right' }
     };
     if (scales && scales.y) o.scales.y = Object.assign({ position: 'right' }, scales.y);
     if (scales && scales.y1) o.scales.y1 = Object.assign({ position: 'left' }, scales.y1);
@@ -331,53 +357,47 @@ var App = (function () {
     if (ui.charts[id]) { ui.charts[id].destroy(); delete ui.charts[id]; }
     var cv = document.getElementById(id);
     if (!cv || !window.Chart) return;
-    // تم تیره
-    Chart.defaults.color = '#aeb7c4';
-    Chart.defaults.borderColor = '#242a33';
+    // رنگ‌ها بر اساس تم فعال
+    var C = themeCols();
+    Chart.defaults.color = C.text;
+    Chart.defaults.borderColor = C.grid;
     Chart.defaults.font.family = 'Vazirmatn';
     cfg.options = cfg.options || {};
     cfg.options.plugins = cfg.options.plugins || {};
-    cfg.options.plugins.tooltip = { rtl: true, bodyFont: { family: 'Vazirmatn' }, titleFont: { family: 'Vazirmatn' }, backgroundColor: '#22262d', borderColor: '#3a3f4a', borderWidth: 1, titleColor: '#f3f5f9', bodyColor: '#f3f5f9' };
+    cfg.options.plugins.tooltip = { rtl: true, bodyFont: { family: 'Vazirmatn' }, titleFont: { family: 'Vazirmatn' }, backgroundColor: C.tipBg, borderColor: C.tipLine, borderWidth: 1, titleColor: isDark() ? '#f3f5f9' : '#1a222e', bodyColor: isDark() ? '#f3f5f9' : '#1a222e' };
     ui.charts[id] = new Chart(cv.getContext('2d'), cfg);
   }
 
   /* ================= آنالیز تولید ================= */
   function filteredProduction() {
-    var rows = rangeRows(Store.get().production, ui.prodRange, ui.prodFDevice, ui.prodFStone);
+    var rows = rangeRows(Store.get().production, ui.prodRange, ui.prodFStone);
     var q = ui.search.trim();
     if (q) rows = rows.filter(function (r) {
-      return (Store.deviceName(r.deviceId) + ' ' + Store.stoneName(r.stoneTypeId) + ' ' + (r.note || '') + ' ' + (r.shift || '')).indexOf(q) >= 0;
+      return (Store.stoneName(r.stoneTypeId) + ' ' + (r.note || '') + ' ' + (r.shift || '')).indexOf(q) >= 0;
     });
     return rows.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   }
 
   function renderProduction() {
     var D = Store.get();
-    // پر کردن سلکت‌ها
-    fillSelect($('#prodFDevice'), D.devices, 'all', 'همه دستگاه‌ها', ui.prodFDevice);
     fillSelect($('#prodFStone'), D.stoneTypes, 'all', 'همه انواع سنگ', ui.prodFStone);
-    // سلکت‌های فرم ثبت
     var f = $('#prodForm');
-    var keepDev = f.deviceId.value, keepStone = f.stoneTypeId.value;
-    fillSelect(f.deviceId, D.devices);
+    var keepStone = f.stoneTypeId.value;
     fillSelect(f.stoneTypeId, D.stoneTypes);
-    if (keepDev && D.devices.some(function (d) { return d.id === keepDev; })) f.deviceId.value = keepDev;
     if (keepStone && D.stoneTypes.some(function (s) { return s.id === keepStone; })) f.stoneTypeId.value = keepStone;
-    if (!f.factor.value && f.stoneTypeId.value) f.factor.value = Store.stoneFactor(f.stoneTypeId.value);
     var rows = filteredProduction();
 
     var tb = $('#prodTable tbody');
     tb.innerHTML = rows.length ? rows.map(function (r) {
-      return '<tr><td>' + Jalali.fmt(r.date) + '</td><td>' + esc(Store.deviceName(r.deviceId)) + '</td><td>' + esc(Store.stoneName(r.stoneTypeId)) + '</td><td class="num">' + Jalali.faFloat(r.tons, 2) + '</td><td>' + Jalali.faFloat(r.factor, 2) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(r.sqm, 1) + '</td><td>' + esc(r.shift || '—') + '</td><td class="muted-sm">' + esc(r.note || '') + '</td>' +
+      return '<tr><td>' + Jalali.fmt(r.date) + '</td><td>' + esc(Store.stoneName(r.stoneTypeId)) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(r.sqm, 1) + '</td><td>' + esc(r.shift || '—') + '</td><td class="muted-sm">' + esc(r.note || '') + '</td>' +
         '<td><button class="row-btn edit" data-act="editProd" data-id="' + r.id + '" title="ویرایش">' + ICONS.pencil + '</button><button class="row-btn del" data-act="delProd" data-id="' + r.id + '" title="حذف">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="9">رکوردی مطابق فیلترها یافت نشد.</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="6">رکوردی مطابق فیلترها یافت نشد.</td></tr>';
 
-    var tTons = sum(rows, function (r) { return r.tons; }), tSqm = sum(rows, function (r) { return r.sqm; });
+    var tSqm = sum(rows, function (r) { return r.sqm; });
     $('#prodSum').innerHTML =
       '<span class="sum-item">تعداد رکورد <b>' + Jalali.faNum(rows.length) + '</b></span>' +
-      '<span class="sum-item">جمع وزن کوپ <b>' + Jalali.faFloat(tTons, 1) + ' تن</b></span>' +
-      '<span class="sum-item">جمع متراژ <b>' + Jalali.faFloat(tSqm, 1) + ' م²</b></span>' +
-      '<span class="sum-item">میانگین م² به ازای هر تن <b>' + (tTons ? Jalali.faFloat(tSqm / tTons, 1) : '—') + '</b></span>';
+      '<span class="sum-item">جمع متراژ <b style="color:var(--primary)">' + Jalali.faFloat(tSqm, 1) + ' م²</b></span>' +
+      '<span class="sum-item">میانگین هر رکورد <b>' + (rows.length ? Jalali.faFloat(tSqm / rows.length, 1) : '—') + ' م²</b></span>';
   }
 
   function fillSelect(sel, list, allVal, allLabel, cur) {
@@ -394,24 +414,11 @@ var App = (function () {
     fillDateSelects(form);
     writeDate(form);
 
-    function autoSqm() {
-      var tons = parseFloat(form.tons.value), f = parseFloat(form.factor.value);
-      if (!isNaN(tons) && !isNaN(f)) form.sqm.value = Math.round(tons * f * 100) / 100;
-    }
-    form.tons.addEventListener('input', autoSqm);
-    form.factor.addEventListener('input', autoSqm);
-    form.stoneTypeId.addEventListener('change', function () {
-      var f = Store.stoneFactor(form.stoneTypeId.value);
-      if (f) form.factor.value = f;
-      autoSqm();
-    });
-
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = e.target;
       var obj = {
-        date: readDate(form), deviceId: f.deviceId.value, stoneTypeId: f.stoneTypeId.value,
-        tons: parseFloat(f.tons.value) || 0, factor: parseFloat(f.factor.value) || 0,
+        date: readDate(form), stoneTypeId: f.stoneTypeId.value,
         sqm: parseFloat(f.sqm.value) || 0, shift: f.shift.value, note: f.note.value.trim()
       };
       var id = f.id.value;
@@ -428,11 +435,10 @@ var App = (function () {
         c.classList.add('active'); ui.prodRange = c.getAttribute('data-range'); renderProduction();
       });
     });
-    $('#prodFDevice').addEventListener('change', function () { ui.prodFDevice = this.value; renderProduction(); });
     $('#prodFStone').addEventListener('change', function () { ui.prodFStone = this.value; renderProduction(); });
 
     $('#prodPdfBtn').addEventListener('click', function () {
-      Reports.productionReport({ range: ui.prodRange, device: ui.prodFDevice, stone: ui.prodFStone, rows: filteredProduction() });
+      Reports.productionReport({ range: ui.prodRange, stone: ui.prodFStone, rows: filteredProduction() });
     });
   }
 
@@ -448,8 +454,8 @@ var App = (function () {
     var r = Store.byId('production', id); if (!r) return;
     var f = $('#prodForm');
     f.id.value = r.id; writeDate(f, r.date);
-    f.deviceId.value = r.deviceId; f.stoneTypeId.value = r.stoneTypeId;
-    f.tons.value = r.tons; f.factor.value = r.factor; f.sqm.value = r.sqm;
+    f.stoneTypeId.value = r.stoneTypeId;
+    f.sqm.value = r.sqm;
     f.shift.value = r.shift || 'روز'; f.note.value = r.note || '';
     $('#prodFormTitle').textContent = 'ویرایش رکورد تولید';
     $('#prodSubmit').textContent = 'ذخیره تغییرات';
@@ -466,17 +472,35 @@ var App = (function () {
   /* ================= دستگاه‌ها ================= */
   function renderDevices() {
     var D = Store.get();
-    var tb = $('#devTable tbody');
-    tb.innerHTML = D.devices.length ? D.devices.map(function (d) {
-      var rows = D.production.filter(function (p) { return p.deviceId === d.id; });
-      var tons = sum(rows, function (r) { return r.tons; }), sqm = sum(rows, function (r) { return r.sqm; });
-      var last = rows.reduce(function (a, r) { return !a || r.date > a ? r.date : a; }, null);
-      var sc = d.status === 'فعال' ? 'st-ok' : d.status === 'توقف' ? 'st-mid' : 'st-danger';
-      var q = ui.search.trim();
+    var C = themeCols();
+    var mf = $('#maintForm');
+    var keepDev = mf.deviceId.value;
+    fillSelect(mf.deviceId, D.devices);
+    if (keepDev && D.devices.some(function (d) { return d.id === keepDev; })) mf.deviceId.value = keepDev;
+
+    var q = ui.search.trim();
+    var g = $('#devGrid');
+    g.innerHTML = D.devices.length ? D.devices.map(function (d) {
       if (q && (d.name + ' ' + (d.model || '') + ' ' + (d.note || '')).indexOf(q) < 0) return '';
-      return '<tr><td><b>' + esc(d.name) + '</b></td><td>' + esc(d.model || '—') + '</td><td><span class="status-pill ' + sc + '">' + esc(d.status) + '</span></td><td class="num">' + Jalali.faFloat(tons, 1) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(sqm, 1) + '</td><td>' + (last ? Jalali.fmt(last) : '—') + '</td><td class="muted-sm">' + esc(d.note || '') + '</td>' +
-        '<td><button class="row-btn edit" data-act="editDev" data-id="' + d.id + '">' + ICONS.pencil + '</button><button class="row-btn del" data-act="delDev" data-id="' + d.id + '">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="8">دستگاهی ثبت نشده است.</td></tr>';
+      var sc = d.status === 'فعال' ? 'st-ok' : d.status === 'توقف' ? 'st-mid' : 'st-danger';
+      var ms = D.maints.filter(function (x) { return x.deviceId === d.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      var nRep = ms.filter(function (x) { return x.type === 'تعمیرات'; }).length;
+      var nMaint = ms.length - nRep;
+      var items = ms.length ? ms.map(function (x) {
+        var pill = x.type === 'تعمیرات' ? 'st-danger' : 'st-info';
+        return '<div class="maint-item"><div class="mi-body"><div class="mi-top"><span class="status-pill ' + pill + '">' + esc(x.type) + '</span><span style="font-size:11.5px;color:var(--ink-3)">' + Jalali.fmt(x.date) + '</span></div>' +
+          (x.desc ? '<div class="mi-desc">' + esc(x.desc) + '</div>' : '') +
+          (x.person ? '<div class="mi-person">مسئول: ' + esc(x.person) + '</div>' : '') + '</div>' +
+          '<button class="row-btn del" data-act="delMaint" data-id="' + x.id + '" title="حذف رخداد">' + ICONS.trash + '</button></div>';
+      }).join('') : '<p class="muted-sm">هنوز رخدادی ثبت نشده است.</p>';
+      return '<div class="dev-card">' +
+        '<div class="dev-head"><span class="dev-name">' + esc(d.name) + '</span><span class="status-pill ' + sc + '">' + esc(d.status) + '</span>' +
+        '<span style="margin-inline-start:auto;display:flex"><button class="row-btn edit" data-act="editDev" data-id="' + d.id + '" title="ویرایش دستگاه">' + ICONS.pencil + '</button>' +
+        '<button class="row-btn del" data-act="delDev" data-id="' + d.id + '" title="حذف دستگاه">' + ICONS.trash + '</button></span></div>' +
+        '<div class="dev-meta">' + esc(d.model || '—') + (d.note ? ' — ' + esc(d.note) : '') + '<br>تعمیرات: ' + Jalali.faNum(nRep) + ' — نگهداری: ' + Jalali.faNum(nMaint) + '</div>' +
+        '<div class="dev-maint"><div class="dev-maint-title">تاریخچه تعمیرات و نگهداری</div>' + items + '</div>' +
+        '</div>';
+    }).join('') : '<div class="card" style="grid-column:1/-1"><p class="muted-sm">دستگاهی ثبت نشده است؛ از فرم بالا اولین دستگاه را ثبت کنید.</p></div>';
   }
 
   function bindDevices() {
@@ -489,7 +513,42 @@ var App = (function () {
       resetDevForm(); renderDevices();
     });
     $('#devCancel').addEventListener('click', resetDevForm);
+
+    // فرم تعمیرات / نگهداری
+    var mf = $('#maintForm');
+    fillDateSelects(mf);
+    writeDate(mf);
+    mf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var obj = { deviceId: mf.deviceId.value, type: mf.type.value, date: readDate(mf), person: mf.person.value.trim(), desc: mf.desc.value.trim() };
+      if (mf.id.value) { Store.update('maints', mf.id.value, obj); toast('رخداد ویرایش شد.', 'ok'); }
+      else { Store.add('maints', obj); toast('رخداد «' + obj.type + '» برای دستگاه ثبت و در تاریخچه ذخیره شد.', 'ok'); }
+      resetMaintForm(); renderDevices();
+    });
+    $('#maintCancel').addEventListener('click', resetMaintForm);
     $('#devPdfBtn').addEventListener('click', function () { Reports.devicesReport(); });
+  }
+  function resetMaintForm() {
+    var f = $('#maintForm'); f.reset(); f.id.value = ''; writeDate(f);
+    $('#maintFormTitle').textContent = 'ثبت وضعیت تعمیرات / نگهداری';
+    $('#maintSubmit').textContent = 'ثبت رخداد';
+    $('#maintCancel').classList.add('hidden');
+  }
+  function editMaint(id) {
+    var x = Store.byId('maints', id); if (!x) return;
+    var f = $('#maintForm');
+    f.id.value = x.id;
+    f.deviceId.value = x.deviceId; f.type.value = x.type; writeDate(f, x.date);
+    f.person.value = x.person || ''; f.desc.value = x.desc || '';
+    $('#maintFormTitle').textContent = 'ویرایش رخداد';
+    $('#maintSubmit').textContent = 'ذخیره تغییرات';
+    $('#maintCancel').classList.remove('hidden');
+    $('#page-devices .card').scrollIntoView({ behavior: 'smooth' });
+  }
+  function delMaint(id) {
+    confirmBox('حذف رخداد', 'این رخداد از تاریخچه دستگاه برای همیشه حذف می‌شود. مطمئن هستید؟').then(function (ok) {
+      if (ok) { Store.remove('maints', id); toast('رخداد حذف شد.', 'ok'); resetMaintForm(); renderDevices(); }
+    });
   }
   function resetDevForm() {
     var f = $('#devForm'); f.reset(); f.id.value = '';
@@ -506,9 +565,14 @@ var App = (function () {
     $('#devCancel').classList.remove('hidden');
   }
   function delDev(id) {
-    var n = Store.get().production.filter(function (p) { return p.deviceId === id; }).length;
-    confirmBox('حذف دستگاه', n ? 'این دستگاه در ' + Jalali.faNum(n) + ' رکورد تولید ثبت شده؛ رکوردها باقی می‌مانند و نام دستگاه در آن‌ها ناشناس می‌شود. حذف شود؟' : 'دستگاه حذف شود؟').then(function (ok) {
-      if (ok) { Store.remove('devices', id); toast('دستگاه حذف شد.', 'ok'); resetDevForm(); renderDevices(); }
+    var n = Store.get().maints.filter(function (x) { return x.deviceId === id; }).length;
+    confirmBox('حذف دستگاه', n ? 'با حذف دستگاه، ' + Jalali.faNum(n) + ' رخداد تعمیرات/نگهداری آن هم حذف می‌شود. مطمئن هستید؟' : 'دستگاه حذف شود؟').then(function (ok) {
+      if (ok) {
+        Store.get().maints = Store.get().maints.filter(function (x) { return x.deviceId !== id; });
+        Store.save();
+        Store.remove('devices', id);
+        toast('دستگاه حذف شد.', 'ok'); resetDevForm(); renderDevices();
+      }
     });
   }
 
@@ -685,29 +749,28 @@ var App = (function () {
       if (ui.coupFilter === 'cut' && c.status !== 'بریده‌شده') return false;
       if (ui.coupFStone !== 'all' && c.stoneTypeId !== ui.coupFStone) return false;
       var q = ui.search.trim();
-      if (q && ((c.code || '') + ' ' + Store.stoneName(c.stoneTypeId) + ' ' + (c.sort || '') + ' ' + (c.note || '')).indexOf(q) < 0) return false;
+      if (q && ((c.code || '') + ' ' + Store.stoneName(c.stoneTypeId) + ' ' + (c.note || '')).indexOf(q) < 0) return false;
       return true;
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
 
     var inS = D.coups.filter(function (c) { return c.status === 'در انبار'; });
     $('#coupSum').innerHTML =
       '<span class="sum-item">کوپ در انبار <b>' + Jalali.faNum(inS.length) + '</b></span>' +
-      '<span class="sum-item">وزن در انبار <b>' + Jalali.faFloat(sum(inS, function (c) { return c.tons; }), 1) + ' تن</b></span>' +
-      '<span class="sum-item">متراژ تخمینی قابل تولید <b style="color:var(--primary)">' + Jalali.faFloat(sum(inS, coupSqmEst), 1) + ' م²</b></span>' +
+      '<span class="sum-item">وزن در انبار <b style="color:var(--primary)">' + Jalali.faFloat(sum(inS, function (c) { return c.tons; }), 1) + ' تن</b></span>' +
+      '<span class="sum-item">کل کوپ‌ها <b>' + Jalali.faNum(D.coups.length) + '</b></span>' +
       '<span class="sum-item">بریده‌شده <b>' + Jalali.faNum(D.coups.length - inS.length) + '</b></span>';
 
     var tb = $('#coupTable tbody');
     tb.innerHTML = rows.length ? rows.map(function (c) {
       var isCut = c.status === 'بریده‌شده';
-      return '<tr><td><b>' + esc(c.code) + '</b></td><td>' + Jalali.fmt(c.date) + '</td><td>' + esc(Store.stoneName(c.stoneTypeId)) + '</td><td>' + esc(c.sort || '—') + '</td>' +
+      return '<tr><td><b>' + esc(c.code) + '</b></td><td>' + Jalali.fmt(c.date) + '</td><td>' + esc(Store.stoneName(c.stoneTypeId)) + '</td>' +
         '<td class="num">' + Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H) + '</td>' +
         '<td class="num">' + Jalali.faFloat(c.tons, 1) + '</td>' +
-        '<td class="num" style="color:var(--primary)">' + Jalali.faFloat(coupSqmEst(c), 1) + '</td>' +
         '<td><span class="status-pill ' + (isCut ? 'st-done' : 'st-ok') + '">' + esc(c.status) + (isCut && c.cutDate ? ' — ' + Jalali.fmt(c.cutDate) : '') + '</span></td>' +
         '<td>' + (isCut ? '' : '<button class="row-btn" data-act="cutCoup" data-id="' + c.id + '" title="برش شد (خروج از انبار)" style="color:var(--green)">' + ICONS.check + '</button>') +
         '<button class="row-btn edit" data-act="editCoup" data-id="' + c.id + '" title="ویرایش">' + ICONS.pencil + '</button>' +
         '<button class="row-btn del" data-act="delCoup" data-id="' + c.id + '" title="حذف">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="9">کوپی ثبت نشده است.</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="7">کوپی ثبت نشده است.</td></tr>';
   }
 
   function bindCoups() {
@@ -717,7 +780,7 @@ var App = (function () {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var obj = {
-        code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value, sort: form.sort.value.trim(),
+        code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value,
         L: parseFloat(form.L.value) || 0, W: parseFloat(form.W.value) || 0, H: parseFloat(form.H.value) || 0,
         tons: parseFloat(form.tons.value) || 0, status: 'در انبار', cutDate: '', note: form.note.value.trim()
       };
@@ -751,7 +814,7 @@ var App = (function () {
     var c = Store.byId('coups', id); if (!c) return;
     var f = $('#coupForm');
     f.id.value = c.id; writeDate(f, c.date);
-    f.code.value = c.code || ''; f.stoneTypeId.value = c.stoneTypeId; f.sort.value = c.sort || '';
+    f.code.value = c.code || ''; f.stoneTypeId.value = c.stoneTypeId;
     f.L.value = c.L; f.W.value = c.W; f.H.value = c.H; f.tons.value = c.tons; f.note.value = c.note || '';
     $('#coupFormTitle').textContent = 'ویرایش کوپ'; $('#coupSubmit').textContent = 'ذخیره تغییرات'; $('#coupCancel').classList.remove('hidden');
     $('#page-coups .card').scrollIntoView({ behavior: 'smooth' });
@@ -946,18 +1009,17 @@ var App = (function () {
   /* ================= گزارش‌گیری ================= */
   function renderReportsPage() {
     var D = Store.get();
-    fillSelect($('#repFDevice'), D.devices, 'all', 'همه دستگاه‌ها', ui.repFDevice);
     fillSelect($('#repFStone'), D.stoneTypes, 'all', 'همه انواع سنگ', ui.repFStone);
     var items = [
-      { id: 'production', ico: 'gauge', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش آنالیز تولید', d: 'جدول رکوردهای تولید با فیلتر تاریخ/دستگاه/نوع سنگ به‌همراه جمع تن و متراژ — ابعاد A4' },
-      { id: 'byDevice', ico: 'cpu', c: 'var(--green-soft);color:var(--green)', t: 'تولید به تفکیک دستگاه', d: 'خلاصه تولید هر دستگاه: تعداد رکورد، وزن کوپ و متراژ کل' },
-      { id: 'coups', ico: 'archive', c: 'var(--purple-soft);color:var(--purple)', t: 'گزارش انبار کوپ', d: 'کوپ‌های ورودی با ابعاد، وزن، متراژ تخمینی قابل تولید و وضعیت برش' },
-      { id: 'pallets', ico: 'layers', c: 'var(--orange-soft);color:#f5a623', t: 'گزارش فرآوری (پالت‌ها)', d: 'متراژ خروجی هر پالت آهنی به‌همراه ریز ابعاد و تعداد سنگ‌ها بر حسب متر مربع' },
+      { id: 'production', ico: 'gauge', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش آنالیز تولید', d: 'جدول رکوردهای تولید (متراژ م²) با فیلتر تاریخ و نوع سنگ به‌همراه جمع کل — ابعاد A4' },
+      { id: 'maints', ico: 'wrench', c: 'var(--green-soft);color:var(--green)', t: 'گزارش تعمیرات و نگهداری', d: 'تاریخچه کامل رخدادهای هر دستگاه: نوع، تاریخ، مسئول و توضیحات' },
+      { id: 'coups', ico: 'archive', c: 'var(--purple-soft);color:var(--purple)', t: 'گزارش انبار کوپ', d: 'کوپ‌های ورودی با ابعاد، وزن و وضعیت برش' },
+      { id: 'pallets', ico: 'layers', c: 'var(--orange-soft);color:#f5a623', t: 'گزارش وضعیت پالت‌ها', d: 'متراژ خروجی هر پالت آهنی به‌همراه ریز ابعاد و تعداد سنگ‌ها بر حسب متر مربع' },
       { id: 'stock', ico: 'box', c: 'var(--purple-soft);color:var(--purple)', t: 'گزارش موجودی انبار', d: 'موجودی همه کالاها با ورود/خروج، حد هشدار و وضعیت' },
       { id: 'txns', ico: 'db', c: 'var(--orange-soft);color:#c07a00', t: 'گزارش تراکنش‌های انبار', d: 'فهرست کامل ورود و خروج کالاها با مرجع و توضیح' },
       { id: 'reminders', ico: 'bell', c: 'var(--red-soft);color:var(--red)', t: 'گزارش یادآوری‌ها', d: 'یادآوری‌ها مرتب بر اساس تاریخ شمسی با وضعیت و اهمیت' },
-      { id: 'devices', ico: 'settings', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش دستگاه‌ها', d: 'مشخصات و وضعیت همه دستگاه‌های کارخانه' },
-      { id: 'overview', ico: 'file', c: 'var(--green-soft);color:var(--green)', t: 'گزارش کلی مدیریتی', d: 'خلاصه کامل: KPIها، تولید ماهانه، سهم سنگ‌ها، انبار و یادآوری‌ها' }
+      { id: 'devices', ico: 'settings', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش دستگاه‌ها', d: 'مشخصات، وضعیت و تعداد رخدادهای تعمیرات/نگهداری هر دستگاه' },
+      { id: 'overview', ico: 'file', c: 'var(--green-soft);color:var(--green)', t: 'گزارش کلی مدیریتی', d: 'خلاصه کامل: KPIها، تولید ماهانه، سهم سنگ‌ها، انبار، دستگاه‌ها و یادآوری‌ها' }
     ];
     $('#repGrid').innerHTML = items.map(function (x) {
       return '<div class="rep-card"><div class="rep-ico" style="background:' + x.c + '"><span data-ico="' + x.ico + '"></span></div><h3>' + x.t + '</h3><p>' + x.d + '</p><button class="btn btn-primary" data-act="repGen" data-rep="' + x.id + '"><span data-ico="download"></span> دریافت PDF</button></div>';
@@ -972,30 +1034,28 @@ var App = (function () {
         c.classList.add('active'); ui.repRange = c.getAttribute('data-range');
       });
     });
-    $('#repFDevice').addEventListener('change', function () { ui.repFDevice = this.value; });
     $('#repFStone').addEventListener('change', function () { ui.repFStone = this.value; });
   }
 
   function genReport(id) {
-    var D = Store.get();
     if (id === 'production') {
-      Reports.productionReport({ range: ui.repRange, device: ui.repFDevice, stone: ui.repFStone, rows: null });
-    } else if (id === 'byDevice') Reports.byDeviceReport({ range: ui.repRange, device: ui.repFDevice, stone: ui.repFStone });
+      Reports.productionReport({ range: ui.repRange, stone: ui.repFStone, rows: null });
+    } else if (id === 'maints') Reports.maintsReport({ range: ui.repRange });
     else if (id === 'coups') Reports.coupsReport();
     else if (id === 'pallets') Reports.palletsReport({ range: ui.repRange });
     else if (id === 'stock') Reports.stockReport();
     else if (id === 'txns') Reports.txnsReport({ rows: null, range: ui.repRange, type: 'all', item: 'all' });
     else if (id === 'reminders') Reports.remindersReport();
     else if (id === 'devices') Reports.devicesReport();
-    else if (id === 'overview') Reports.overviewReport({ range: ui.repRange, device: ui.repFDevice, stone: ui.repFStone });
+    else if (id === 'overview') Reports.overviewReport({ range: ui.repRange, stone: ui.repFStone });
   }
 
   /* ================= پشتیبان‌گیری ================= */
   function renderBackup() {
     var D = Store.get();
     $('#bkInfo').textContent = 'آخرین پشتیبان‌گیری: ' + (D.settings.lastBackup ? Jalali.fmt(D.settings.lastBackup) + ' — ' : 'هنوز انجام نشده — ') +
-      Jalali.faNum(D.production.length) + ' رکورد تولید، ' + Jalali.faNum(D.coups.length) + ' کوپ، ' + Jalali.faNum(D.pallets.length) + ' پالت فرآوری، ' +
-      Jalali.faNum(D.txns.length) + ' تراکنش انبار، ' + Jalali.faNum(D.reminders.length) + ' یادآوری';
+      Jalali.faNum(D.production.length) + ' رکورد تولید، ' + Jalali.faNum(D.coups.length) + ' کوپ، ' + Jalali.faNum(D.pallets.length) + ' پالت، ' +
+      Jalali.faNum(D.maints.length) + ' رخداد تعمیرات/نگهداری، ' + Jalali.faNum(D.txns.length) + ' تراکنش انبار، ' + Jalali.faNum(D.reminders.length) + ' یادآوری';
   }
   function bindBackup() {
     $('#bkDownload').addEventListener('click', Reports.downloadBackup);
@@ -1055,9 +1115,14 @@ var App = (function () {
     $('#compChip').textContent = D.settings.company || 'سنگبریار';
     var tb = $('#stoneTable tbody');
     tb.innerHTML = D.stoneTypes.length ? D.stoneTypes.map(function (s) {
-      return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + Jalali.faFloat(s.factor, 2) + '</td>' +
+      return '<tr><td><b>' + esc(s.name) + '</b></td>' +
         '<td><button class="row-btn edit" data-act="editStone" data-id="' + s.id + '">' + ICONS.pencil + '</button><button class="row-btn del" data-act="delStone" data-id="' + s.id + '">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="3">نوع سنگی ثبت نشده است.</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="2">نوع سنگی ثبت نشده است.</td></tr>';
+    // چیپ‌های حالت نمایش
+    var t = D.settings.theme || 'light';
+    $all('#themeChips .chip').forEach(function (c) {
+      c.classList.toggle('active', c.getAttribute('data-theme') === t);
+    });
   }
   function bindSettings() {
     $('#setForm').addEventListener('submit', function (e) {
@@ -1067,10 +1132,13 @@ var App = (function () {
       $('#compChip').textContent = Store.get().settings.company || 'سنگبریار';
       toast('مشخصات ذخیره شد.', 'ok');
     });
+    $all('#themeChips .chip').forEach(function (c) {
+      c.addEventListener('click', function () { setTheme(c.getAttribute('data-theme')); });
+    });
     var f = $('#stoneForm');
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var obj = { name: f.name.value.trim(), factor: parseFloat(f.factor.value) || 0 };
+      var obj = { name: f.name.value.trim() };
       if (f.id.value) { Store.update('stoneTypes', f.id.value, obj); toast('نوع سنگ ویرایش شد.', 'ok'); }
       else { Store.add('stoneTypes', obj); toast('نوع سنگ ثبت شد.', 'ok'); }
       resetStoneForm(); renderSettings();
@@ -1081,7 +1149,7 @@ var App = (function () {
   function editStone(id) {
     var s = Store.byId('stoneTypes', id); if (!s) return;
     var f = $('#stoneForm');
-    f.id.value = s.id; f.name.value = s.name; f.factor.value = s.factor;
+    f.id.value = s.id; f.name.value = s.name;
     $('#stoneSubmit').textContent = 'ذخیره تغییرات'; $('#stoneCancel').classList.remove('hidden');
   }
   function delStone(id) {
@@ -1099,7 +1167,8 @@ var App = (function () {
     $all('[data-goto]').forEach(function (b) {
       b.addEventListener('click', function () { showPage(b.getAttribute('data-goto')); });
     });
-    $('#dashPdfBtn').addEventListener('click', function () { Reports.overviewReport({ range: '6m', device: 'all', stone: 'all' }); });
+    $('#dashPdfBtn').addEventListener('click', function () { Reports.overviewReport({ range: '6m', stone: 'all' }); });
+    $('#themeBtn').addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark'); });
     $('#bellBtn').addEventListener('click', function () { showPage('reminders'); });
     $('#modalOk').addEventListener('click', function () { closeModal(true); });
     $('#modalCancel').addEventListener('click', function () { closeModal(false); });
@@ -1135,6 +1204,7 @@ var App = (function () {
         editStone: function () { editStone(id); }, delStone: function () { delStone(id); },
         cutCoup: function () { cutCoup(id); }, editCoup: function () { editCoup(id); }, delCoup: function () { delCoup(id); },
         addPalItem: function () { addPalItem(id); }, delPalItem: function () { delPalItem(id, parseInt(btn.getAttribute('data-idx'), 10)); }, delPal: function () { delPal(id); },
+        editMaint: function () { editMaint(id); }, delMaint: function () { delMaint(id); },
         repGen: function () { genReport(btn.getAttribute('data-rep')); }
       };
       if (map[act]) map[act]();
@@ -1174,6 +1244,7 @@ var App = (function () {
   function boot() {
     injectIcons();
     Store.load();
+    applyTheme();
     bindGlobal();
     bindProduction();
     bindDevices();

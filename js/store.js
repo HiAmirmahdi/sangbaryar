@@ -4,10 +4,10 @@ var Store = (function () {
 
   var blank = function () {
     return {
-      settings: { company: '', lastBackup: '' },
+      settings: { company: '', lastBackup: '', theme: 'light' },
       stoneTypes: [], devices: [], production: [],
       warehouses: [], items: [], txns: [], reminders: [],
-      coups: [], pallets: [],
+      coups: [], pallets: [], maints: [],
       seq: 100
     };
   };
@@ -31,9 +31,9 @@ var Store = (function () {
     var d = blank();
     d.settings.company = 'کارخانه سنگبری نمونه';
     var st = [
-      { name: 'تراورتن', factor: 22 },
-      { name: 'مرمریت', factor: 24 },
-      { name: 'گرانیت', factor: 18 }
+      { name: 'تراورتن' },
+      { name: 'مرمریت' },
+      { name: 'گرانیت' }
     ];
     d.seq = 100;
     st.forEach(function (s) { d.seq += 1; s.id = 'r' + d.seq; });
@@ -50,23 +50,21 @@ var Store = (function () {
 
     var t = Jalali.today();
     var nowKey = Jalali.key(t);
-    // تولید ۶ ماه اخیر (نمونه)
+    // تولید ۶ ماه اخیر (نمونه) — متراژ مستقیم
     var rnd = function (a, b) { return Math.round((a + Math.random() * (b - a)) * 10) / 10; };
     for (var m = 5; m >= 0; m--) {
       var mk = Jalali.addMonths(nowKey, -m);
       var p = Jalali.fromKey(mk);
       var days = Math.min(Jalali.monthLength(p.jy, p.jm), 24);
       for (var i = 0; i < 7 + Math.floor(Math.random() * 5); i++) {
-        var dev = d.devices[Math.floor(Math.random() * 2)];
         var stone = d.stoneTypes[Math.floor(Math.random() * 3)];
-        var tons = rnd(8, 26);
         var day = 1 + Math.floor(Math.random() * days);
         d.seq += 1;
         d.production.push({
           id: 'r' + d.seq,
           date: p.jy + '-' + (p.jm < 10 ? '0' : '') + p.jm + '-' + (day < 10 ? '0' : '') + day,
-          deviceId: dev.id, stoneTypeId: stone.id,
-          tons: tons, factor: stone.factor, sqm: Math.round(tons * stone.factor * 10) / 10,
+          stoneTypeId: stone.id,
+          sqm: rnd(140, 340),
           shift: Math.random() > 0.5 ? 'روز' : 'شب', note: ''
         });
       }
@@ -110,14 +108,14 @@ var Store = (function () {
 
     // انبار کوپ (نمونه)
     var coupDefs = [
-      { code: 'ک-۱۰۰', days: -34, sti: 0, sort: 'زرد سوپر', L: 190, W: 105, H: 145, tons: 10.9, st: 'بریده‌شده', cut: -8 },
-      { code: 'ک-۱۰۱', days: -25, sti: 0, sort: 'زرد سوپر', L: 200, W: 115, H: 160, tons: 13.8, st: 'در انبار' },
-      { code: 'ک-۱۰۲', days: -14, sti: 0, sort: 'کرم درجه یک', L: 185, W: 110, H: 150, tons: 11.6, st: 'در انبار' },
-      { code: 'ک-۱۰۳', days: -6, sti: 1, sort: 'سفید ابرودار', L: 210, W: 125, H: 155, tons: 15.2, st: 'در انبار' }
+      { code: 'ک-۱۰۰', days: -34, sti: 0, L: 190, W: 105, H: 145, tons: 10.9, st: 'بریده‌شده', cut: -8 },
+      { code: 'ک-۱۰۱', days: -25, sti: 0, L: 200, W: 115, H: 160, tons: 13.8, st: 'در انبار' },
+      { code: 'ک-۱۰۲', days: -14, sti: 0, L: 185, W: 110, H: 150, tons: 11.6, st: 'در انبار' },
+      { code: 'ک-۱۰۳', days: -6, sti: 1, L: 210, W: 125, H: 155, tons: 15.2, st: 'در انبار' }
     ];
     coupDefs.forEach(function (c) {
       d.seq += 1;
-      d.coups.push({ id: 'r' + d.seq, code: c.code, date: shiftDays(nowKey, c.days), stoneTypeId: d.stoneTypes[c.sti].id, sort: c.sort, L: c.L, W: c.W, H: c.H, tons: c.tons, status: c.st, cutDate: c.cut ? shiftDays(nowKey, c.cut) : '', note: '' });
+      d.coups.push({ id: 'r' + d.seq, code: c.code, date: shiftDays(nowKey, c.days), stoneTypeId: d.stoneTypes[c.sti].id, L: c.L, W: c.W, H: c.H, tons: c.tons, status: c.st, cutDate: c.cut ? shiftDays(nowKey, c.cut) : '', note: '' });
     });
 
     // پالت‌های فرآوری (نمونه): [طول، عرض، تعداد] بر حسب سانتی‌متر
@@ -128,6 +126,18 @@ var Store = (function () {
     palDefs.forEach(function (p) {
       d.seq += 1;
       d.pallets.push({ id: 'r' + d.seq, code: p.code, date: shiftDays(nowKey, p.days), stoneTypeId: d.stoneTypes[p.sti].id, note: p.note, items: p.items.map(function (x) { return { L: x[0], W: x[1], qty: x[2] }; }) });
+    });
+
+    // تعمیرات و نگهداری دستگاه‌ها (نمونه)
+    var maintDefs = [
+      { dev: 0, type: 'تعمیرات', days: -18, person: 'رضا کریمی', desc: 'تعویض بلبرینگ محور اصلی' },
+      { dev: 0, type: 'نگهداری', days: -5, person: 'علی محمدی', desc: 'سرویس دوره‌ای و گریس‌کاری' },
+      { dev: 1, type: 'نگهداری', days: -9, person: 'حسین رحیمی', desc: 'بازرسی تیغه‌ها و تنظیم کشش نوارها' },
+      { dev: 2, type: 'تعمیرات', days: -2, person: 'رضا کریمی', desc: 'رفع مشکل هیپ — در حال انجام' }
+    ];
+    maintDefs.forEach(function (x) {
+      d.seq += 1;
+      d.maints.push({ id: 'r' + d.seq, deviceId: d.devices[x.dev].id, type: x.type, date: shiftDays(nowKey, x.days), person: x.person, desc: x.desc });
     });
 
     d.settings.lastBackup = '';
@@ -156,7 +166,6 @@ var Store = (function () {
   /* ---------- محاسبات ---------- */
   function deviceName(id) { var d = byId('devices', id); return d ? d.name : '—'; }
   function stoneName(id) { var s = byId('stoneTypes', id); return s ? s.name : '—'; }
-  function stoneFactor(id) { var s = byId('stoneTypes', id); return s ? s.factor : 0; }
   function itemName(id) { var it = byId('items', id); return it ? it.name : '—'; }
   function whName(id) { var w = byId('warehouses', id); return w ? w.name : '—'; }
 
@@ -200,6 +209,8 @@ var Store = (function () {
     // سازگاری با نسخه‌های قبلی پشتیبان
     if (!Array.isArray(data.coups)) data.coups = [];
     if (!Array.isArray(data.pallets)) data.pallets = [];
+    if (!Array.isArray(data.maints)) data.maints = [];
+    if (!data.settings.theme) data.settings.theme = 'light';
     save();
   }
   function wipe(demo) {
@@ -211,7 +222,7 @@ var Store = (function () {
   return {
     load: load, save: save, get: get, nextId: nextId,
     add: add, update: update, remove: remove, byId: byId,
-    deviceName: deviceName, stoneName: stoneName, stoneFactor: stoneFactor,
+    deviceName: deviceName, stoneName: stoneName,
     itemName: itemName, whName: whName, stockOf: stockOf,
     sortReminders: sortReminders, rangeKeys: rangeKeys,
     exportJSON: exportJSON, importJSON: importJSON, wipe: wipe
