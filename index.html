@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سنگبریار | مدیریت کارخانه سنگبری</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-frame">
+
+  <!-- ===== منوی کناری (راست) ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">سنگبریار</span>
+        <span class="brand-sub">مدیریت کارخانه سنگبری</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <a href="#" class="nav-item active" data-page="dashboard"><span class="nav-ico" data-ico="home"></span><span>داشبورد</span></a>
+      <a href="#" class="nav-item" data-page="production"><span class="nav-ico" data-ico="gauge"></span><span>آنالیز تولید</span></a>
+      <a href="#" class="nav-item" data-page="devices"><span class="nav-ico" data-ico="cpu"></span><span>دستگاه‌ها</span></a>
+      <a href="#" class="nav-item" data-page="warehouse"><span class="nav-ico" data-ico="box"></span><span>انبارداری</span></a>
+      <a href="#" class="nav-item" data-page="reminders"><span class="nav-ico" data-ico="bell"></span><span>یادآوری‌ها</span><span class="nav-badge" id="remBadge">0</span></a>
+      <a href="#" class="nav-item" data-page="reports"><span class="nav-ico" data-ico="file"></span><span>گزارش‌گیری</span></a>
+      <a href="#" class="nav-item" data-page="backup"><span class="nav-ico" data-ico="db"></span><span>پشتیبان‌گیری</span></a>
+      <a href="#" class="nav-item" data-page="settings"><span class="nav-ico" data-ico="settings"></span><span>تنظیمات</span></a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <span class="ver-chip">نسخه ۱.۰.۰</span>
+    </div>
+  </aside>
+
+  <!-- ===== بدنه اصلی ===== -->
+  <div class="main">
+
+    <header class="topbar">
+      <div class="searchbox">
+        <span class="search-ico" data-ico="search"></span>
+        <input type="text" id="globalSearch" placeholder="جستجو در همین صفحه...">
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="bellBtn" title="یادآوری‌های فوری">
+          <span data-ico="bell"></span><span class="bell-dot" id="bellDot">0</span>
+        </button>
+        <div class="user-chip">
+          <div class="avatar">م</div>
+          <div class="user-meta"><span class="user-name">مدیر کارخانه</span><span class="user-role" id="compChip">سنگبریار</span></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- ============ داشبورد ============ -->
+      <section class="page active" id="page-dashboard">
+        <div class="page-head">
+          <h1>داشبورد مدیریتی</h1>
+          <div class="head-tools">
+            <span class="today-chip" id="todayChip">—</span>
+            <button class="btn btn-light btn-sm" data-ico-pos="file" id="dashPdfBtn"><span data-ico="file"></span> گزارش کلی PDF</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-head">
+              <h3>روند تولید (۶ ماه اخیر)</h3>
+              <div class="legend-chips">
+                <span class="lc"><i class="dot" style="background:#2e6bf0"></i> متراژ (م²)</span>
+                <span class="lc"><i class="dot" style="background:#10b981"></i> وزن کوپ (تن)</span>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chTrend"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>تولید بر اساس دستگاه</h3><span class="muted-sm">متراژ م²</span></div>
+            <div class="bars-list" id="devBars"></div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head"><h3>سهم انواع سنگ</h3></div>
+            <div class="chart-box tall"><canvas id="chStone"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>وضعیت دستگاه‌ها</h3></div>
+            <div class="chart-box tall"><canvas id="chDevice"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>یادآوری‌های پیش‌رو</h3></div>
+            <div class="mini-list" id="dashRems"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>هشدار موجودی انبار</h3><button class="btn btn-light btn-sm" data-goto="warehouse">مشاهده انبار</button></div>
+          <div class="bars-list" id="stockBars"></div>
+        </div>
+      </section>
+
+      <!-- ============ آنالیز تولید ============ -->
+      <section class="page" id="page-production">
+        <div class="page-head">
+          <h1>آنالیز تولید</h1>
+          <div class="head-tools">
+            <button class="btn btn-light btn-sm" id="prodPdfBtn"><span data-ico="file"></span> خروجی PDF</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3 id="prodFormTitle">ثبت تولید جدید</h3></div>
+          <form id="prodForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label class="fg"><span>تاریخ</span><div class="date-row">
+              <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
+            </div></label>
+            <label class="fg"><span>دستگاه</span><select name="deviceId" required></select></label>
+            <label class="fg"><span>نوع سنگ</span><select name="stoneTypeId" required></select></label>
+            <label class="fg"><span>وزن کوپ (تن)</span><input type="number" name="tons" step="0.01" min="0" required placeholder="مثلاً ۱۲.۵"></label>
+            <label class="fg"><span>ضریب تبدیل (م² به ازای هر تن)</span><input type="number" name="factor" step="0.01" min="0" required></label>
+            <label class="fg"><span>متراژ (متر مربع)</span><input type="number" name="sqm" step="0.01" min="0" required></label>
+            <label class="fg"><span>شیفت</span><select name="shift"><option>روز</option><option>شب</option></select></label>
+            <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="prodSubmit">ثبت تولید</button>
+              <button type="button" class="btn btn-light hidden" id="prodCancel">انصراف</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="filters">
+            <div class="range-chips" id="prodRange">
+              <button class="chip" data-range="thisMonth">این ماه</button>
+              <button class="chip" data-range="prevMonth">ماه قبل</button>
+              <button class="chip" data-range="6m">۶ ماه اخیر</button>
+              <button class="chip active" data-range="all">همه</button>
+            </div>
+            <select id="prodFDevice"></select>
+            <select id="prodFStone"></select>
+          </div>
+          <div class="table-wrap">
+            <table class="tbl" id="prodTable">
+              <thead><tr><th>تاریخ</th><th>دستگاه</th><th>نوع سنگ</th><th>تن</th><th>ضریب</th><th>متراژ (م²)</th><th>شیفت</th><th>توضیح</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="sum-strip" id="prodSum"></div>
+        </div>
+      </section>
+
+      <!-- ============ دستگاه‌ها ============ -->
+      <section class="page" id="page-devices">
+        <div class="page-head"><h1>دستگاه‌ها</h1>
+          <div class="head-tools"><button class="btn btn-light btn-sm" id="devPdfBtn"><span data-ico="file"></span> خروجی PDF</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 id="devFormTitle">افزودن دستگاه</h3></div>
+          <form id="devForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label class="fg"><span>نام دستگاه</span><input type="text" name="name" required placeholder="مثلاً خط برش ۱"></label>
+            <label class="fg"><span>مدل / مشخصات</span><input type="text" name="model" placeholder="اختیاری"></label>
+            <label class="fg"><span>وضعیت</span><select name="status"><option>فعال</option><option>توقف</option><option>تعمیرات</option></select></label>
+            <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="devSubmit">ثبت دستگاه</button>
+              <button type="button" class="btn btn-light hidden" id="devCancel">انصراف</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="tbl" id="devTable">
+              <thead><tr><th>دستگاه</th><th>مدل</th><th>وضعیت</th><th>تولید کل (تن)</th><th>تولید کل (م²)</th><th>آخرین تولید</th><th>توضیح</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ انبارداری ============ -->
+      <section class="page" id="page-warehouse">
+        <div class="page-head"><h1>انبارداری</h1>
+          <div class="head-tools">
+            <button class="btn btn-light btn-sm" id="stockPdfBtn"><span data-ico="file"></span> PDF موجودی</button>
+            <button class="btn btn-light btn-sm" id="txnPdfBtn"><span data-ico="file"></span> PDF تراکنش‌ها</button>
+          </div>
+        </div>
+        <div class="tabs" id="whTabs">
+          <button class="tab active" data-tab="stock">موجودی انبار</button>
+          <button class="tab" data-tab="items">کالاها</button>
+          <button class="tab" data-tab="txns">ورود و خروج</button>
+          <button class="tab" data-tab="whs">انبارها</button>
+        </div>
+
+        <div class="tab-body" data-tabbody="stock">
+          <div class="card">
+            <div class="table-wrap">
+              <table class="tbl" id="stockTable">
+                <thead><tr><th>کالا</th><th>انبار</th><th>واحد</th><th>جمع ورود</th><th>جمع خروج</th><th>موجودی</th><th>حد هشدار</th><th>وضعیت</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-body hidden" data-tabbody="items">
+          <div class="card">
+            <div class="card-head"><h3 id="itemFormTitle">افزودن کالا</h3></div>
+            <form id="itemForm" class="form-grid">
+              <input type="hidden" name="id">
+              <label class="fg"><span>نام کالا</span><input type="text" name="name" required placeholder="مثلاً تیغه برش"></label>
+              <label class="fg"><span>انبار</span><select name="warehouseId" required></select></label>
+              <label class="fg"><span>واحد شمارش</span><select name="unit"><option>عدد</option><option>بسته</option><option>کیلوگرم</option><option>متر</option><option>لیتر</option></select></label>
+              <label class="fg"><span>حد هشدار موجودی</span><input type="number" name="minQty" min="0" step="0.01" placeholder="0"></label>
+              <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری"></label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="itemSubmit">ثبت کالا</button>
+                <button type="button" class="btn btn-light hidden" id="itemCancel">انصراف</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table class="tbl" id="itemTable">
+                <thead><tr><th>کالا</th><th>انبار</th><th>واحد</th><th>حد هشدار</th><th>موجودی فعلی</th><th>توضیح</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-body hidden" data-tabbody="txns">
+          <div class="card">
+            <div class="card-head"><h3>ثبت تراکنش انبار</h3></div>
+            <form id="txnForm" class="form-grid">
+              <input type="hidden" name="id">
+              <label class="fg"><span>نوع</span><select name="type"><option value="in">ورود به انبار</option><option value="out">خروج از انبار</option></select></label>
+              <label class="fg"><span>تاریخ</span><div class="date-row">
+                <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
+              </div></label>
+              <label class="fg"><span>کالا</span><select name="itemId" required></select></label>
+              <label class="fg"><span>مقدار</span><input type="number" name="qty" step="0.01" min="0" required></label>
+              <label class="fg"><span>مرجع / تحویل‌گیرنده</span><input type="text" name="ref" placeholder="اختیاری"></label>
+              <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری"></label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="txnSubmit">ثبت تراکنش</button>
+                <button type="button" class="btn btn-light hidden" id="txnCancel">انصراف</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="filters">
+              <div class="range-chips" id="txnRange">
+                <button class="chip" data-range="thisMonth">این ماه</button>
+                <button class="chip" data-range="prevMonth">ماه قبل</button>
+                <button class="chip" data-range="6m">۶ ماه اخیر</button>
+                <button class="chip active" data-range="all">همه</button>
+              </div>
+              <select id="txnFType"><option value="all">همه تراکنش‌ها</option><option value="in">ورود</option><option value="out">خروج</option></select>
+              <select id="txnFItem"></select>
+            </div>
+            <div class="table-wrap">
+              <table class="tbl" id="txnTable">
+                <thead><tr><th>تاریخ</th><th>نوع</th><th>کالا</th><th>مقدار</th><th>واحد</th><th>مرجع</th><th>توضیح</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-body hidden" data-tabbody="whs">
+          <div class="card">
+            <div class="card-head"><h3 id="whFormTitle">افزودن انبار</h3></div>
+            <form id="whForm" class="form-grid">
+              <input type="hidden" name="id">
+              <label class="fg"><span>نام انبار</span><input type="text" name="name" required placeholder="مثلاً انبار قطعات"></label>
+              <label class="fg grow"><span>محل / توضیح</span><input type="text" name="location" placeholder="اختیاری"></label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="whSubmit">ثبت انبار</button>
+                <button type="button" class="btn btn-light hidden" id="whCancel">انصراف</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table class="tbl" id="whTable">
+                <thead><tr><th>انبار</th><th>محل / توضیح</th><th>تعداد کالا</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ یادآوری‌ها ============ -->
+      <section class="page" id="page-reminders">
+        <div class="page-head"><h1>یادآوری‌ها</h1>
+          <div class="head-tools"><button class="btn btn-light btn-sm" id="remPdfBtn"><span data-ico="file"></span> خروجی PDF</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 id="remFormTitle">ثبت یادآوری جدید</h3></div>
+          <form id="remForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label class="fg grow2"><span>عنوان</span><input type="text" name="title" required placeholder="مثلاً سرویس دوربین خط برش ۲"></label>
+            <label class="fg"><span>تاریخ</span><div class="date-row">
+              <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
+            </div></label>
+            <label class="fg"><span>اهمیت</span><select name="importance"><option>عادی</option><option>مهم</option></select></label>
+            <label class="fg grow"><span>توضیحات</span><input type="text" name="desc" placeholder="اختیاری"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="remSubmit">ثبت یادآوری</button>
+              <button type="button" class="btn btn-light hidden" id="remCancel">انصراف</button>
+            </div>
+          </form>
+        </div>
+        <div class="filters">
+          <div class="range-chips" id="remFilter">
+            <button class="chip active" data-f="open">در انتظار</button>
+            <button class="chip" data-f="done">انجام‌شده</button>
+            <button class="chip" data-f="all">همه</button>
+          </div>
+        </div>
+        <div class="rem-grid" id="remList"></div>
+      </section>
+
+      <!-- ============ گزارش‌گیری ============ -->
+      <section class="page" id="page-reports">
+        <div class="page-head"><h1>گزارش‌گیری PDF (ابعاد A4)</h1></div>
+        <div class="card">
+          <div class="filters">
+            <div class="range-chips" id="repRange">
+              <button class="chip" data-range="thisMonth">این ماه</button>
+              <button class="chip" data-range="prevMonth">ماه قبل</button>
+              <button class="chip" data-range="6m">۶ ماه اخیر</button>
+              <button class="chip active" data-range="all">همه</button>
+            </div>
+            <select id="repFDevice"></select>
+            <select id="repFStone"></select>
+          </div>
+          <p class="muted-sm pad-x">فیلترهای بالا روی گزارش‌های تولید و خلاصه مدیریتی اعمال می‌شود.</p>
+        </div>
+        <div class="rep-grid" id="repGrid"></div>
+      </section>
+
+      <!-- ============ پشتیبان‌گیری ============ -->
+      <section class="page" id="page-backup">
+        <div class="page-head"><h1>پشتیبان‌گیری و بازیابی</h1></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h3>تهیه نسخه پشتیبان</h3></div>
+            <p class="muted-sm pad-x">تمام داده‌ها (تولید، انبار، یادآوری‌ها، دستگاه‌ها و تنظیمات) در یک فایل JSON ذخیره می‌شود.</p>
+            <div class="pad-x" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary" id="bkDownload"><span data-ico="download"></span> دانلود فایل پشتیبان</button>
+              <button class="btn btn-light hidden" id="bkShare"><span data-ico="upload"></span> اشتراک‌گذاری فایل</button>
+              <button class="btn btn-light" id="bkCopy"><span data-ico="copy"></span> کپی محتوا</button>
+            </div>
+            <p class="muted-sm pad-x" id="bkInfo"></p>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>بازیابی از فایل</h3></div>
+            <p class="muted-sm pad-x">فایل پشتیبان قبلی را انتخاب کنید تا داده‌ها در برنامه بازگردانده شود (داده‌های فعلی جایگزین می‌شوند).</p>
+            <div class="pad-x">
+              <label class="btn btn-primary file-btn"><span data-ico="upload"></span> انتخاب فایل پشتیبان<input type="file" id="bkFile" accept=".json,application/json" hidden></label>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>بازیابی دستی (کپی/چسباندن)</h3></div>
+          <div class="pad-x">
+            <textarea id="bkText" class="ta" placeholder="محتوای فایل پشتیبان (JSON) را اینجا بچسبانید..."></textarea>
+            <button class="btn btn-primary" id="bkPaste" style="margin-top:10px"><span data-ico="check"></span> بازیابی از متن بالا</button>
+          </div>
+        </div>
+        <div class="card danger-card">
+          <div class="card-head"><h3>بخش خطرناک</h3></div>
+          <div class="pad-x" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline-danger" id="bkDemo"><span data-ico="trash"></span> حذف داده‌های نمونه</button>
+            <button class="btn btn-outline-danger" id="bkWipe"><span data-ico="trash"></span> پاک‌سازی کامل همه داده‌ها</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ تنظیمات ============ -->
+      <section class="page" id="page-settings">
+        <div class="page-head"><h1>تنظیمات</h1></div>
+        <div class="card">
+          <div class="card-head"><h3>مشخصات کارخانه</h3></div>
+          <form id="setForm" class="form-grid">
+            <label class="fg grow"><span>نام کارخانه / شرکت (در سربرگ گزارش‌ها)</span><input type="text" name="company" placeholder="مثلاً سنگبری پارس سنگ"></label>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">ذخیره</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>انواع سنگ و ضریب تبدیل تن به متر مربع</h3></div>
+          <p class="muted-sm pad-x">ضریب = متر مربع تولیدی به ازای هر تن کوپ. هنگام ثبت تولید به‌صورت خودکار پر می‌شود و قابل ویرایش است.</p>
+          <form id="stoneForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label class="fg"><span>نوع سنگ</span><input type="text" name="name" required placeholder="مثلاً تراورتن"></label>
+            <label class="fg"><span>ضریب تبدیل (م²/تن)</span><input type="number" name="factor" step="0.01" min="0" required></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="stoneSubmit">افزودن</button>
+              <button type="button" class="btn btn-light hidden" id="stoneCancel">انصراف</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table class="tbl" id="stoneTable">
+              <thead><tr><th>نوع سنگ</th><th>ضریب (م²/تن)</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>درباره برنامه</h3></div>
+          <p class="muted-sm pad-x">سنگبریار نسخه ۱.۰.۰ — سامانه مدیریت تولید، انبار و یادآوری کارخانه سنگبری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ===== مودال تایید ===== -->
+<div class="modal-back hidden" id="modalBack">
+  <div class="modal">
+    <h3 id="modalTitle">تایید</h3>
+    <p id="modalText" class="muted-sm"></p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="modalOk">بله، انجام بده</button>
+      <button class="btn btn-light" id="modalCancel">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+<div id="pdfMount" style="position:fixed;left:-9999px;top:0"></div>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/html2canvas.min.js"></script>
+<script src="js/jalali.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/reports.js"></script>
+<script>App.boot();</script>
+</body>
+</html>

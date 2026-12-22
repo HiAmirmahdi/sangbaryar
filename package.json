@@ -1,0 +1,63 @@
+{
+  "name": "sangbaryar",
+  "productName": "Sangbaryar",
+  "version": "1.0.0",
+  "description": "سامانه مدیریت و آنالیز کارخانه سنگبری — تولید، انبار و یادآوری",
+  "main": "electron/main.js",
+  "author": "Sangbaryar",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^31.7.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "ir.sangbaryar.app",
+    "productName": "Sangbaryar",
+    "copyright": "Sangbaryar © 2026",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "vendor/**",
+      "fonts/**",
+      "electron/**"
+    ],
+    "win": {
+      "icon": "icons/icon.ico",
+      "artifactName": "Sangbaryar-${version}-${arch}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Sangbaryar-Setup-${version}.exe",
+      "shortcutName": "Sangbaryar"
+    },
+    "portable": {
+      "artifactName": "Sangbaryar-Portable-${version}.exe"
+    }
+  }
+}

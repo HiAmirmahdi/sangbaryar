@@ -1,0 +1,6 @@
+node_modules/
+dist-electron/
+android/build/
+*.log
+.DS_Store
+scripts/*.keystore
