@@ -123,7 +123,7 @@ var Store = (function () {
     // پالت‌های فرآوری (نمونه): [طول، عرض، تعداد] بر حسب سانتی‌متر
     var palDefs = [
       { code: 'P-101', days: -9, sti: 0, note: 'پالت آهنی — کنار سالن صیقل', items: [[60, 40, 28], [60, 30, 14]] },
-      { code: 'P-102', days: -4, sti: 1, note: '', items: [[80, 40, 22], [80, 60, 8], [60, 40, 10]] }
+      { code: 'P-102', days: 0, sti: 1, note: '', items: [[80, 40, 22], [80, 60, 8], [60, 40, 10]] }
     ];
     palDefs.forEach(function (p) {
       d.seq += 1;
