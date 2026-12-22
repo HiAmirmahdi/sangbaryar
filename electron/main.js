@@ -1,6 +1,7 @@
 /* ===== سنگبریار — Electron main ===== */
-const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, session, shell, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 app.setName('Sangbaryar');
 
@@ -12,19 +13,38 @@ function createWindow() {
     minHeight: 640,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#eef2f8',
+    backgroundColor: '#0b0c0e',
     title: 'سنگبریار | مدیریت کارخانه سنگبری',
     icon: path.join(__dirname, '..', 'icons', 'icon.ico'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
       spellcheck: false
     }
   });
 
   Menu.setApplicationMenu(null);
 
-  // ذخیره گزارش‌های PDF و فایل‌های پشتیبان با دیالوگ Save
+  // ذخیره مستقیم فایل (PDF گزارش‌ها و پشتیبان) با دیالوگ Save — مسیر مطمئن در ویندوز
+  ipcMain.handle('save-file', async (e, name, b64) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    const isPdf = /\.pdf$/i.test(name || '');
+    const r = await dialog.showSaveDialog(w, {
+      title: 'ذخیره فایل',
+      defaultPath: name,
+      filters: isPdf
+        ? [{ name: 'PDF', extensions: ['pdf'] }]
+        : [{ name: 'JSON', extensions: ['json'] }]
+    });
+    if (r.canceled || !r.filePath) return '';
+    fs.writeFileSync(r.filePath, Buffer.from(b64 || '', 'base64'));
+    // PDF گزارش‌ها بلافاصله باز می‌شود تا کاربر از درست ذخیره شدن مطمئن شود
+    if (isPdf) shell.openPath(r.filePath).catch(() => {});
+    return r.filePath;
+  });
+
+  // پشتیبان: هر دانلود دیگری هم با دیالوگ Save ذخیره می‌شود
   win.webContents.session.on('will-download', (event, item) => {
     event.preventDefault();
     const mime = item.getMimeType() || '';

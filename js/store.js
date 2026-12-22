@@ -7,6 +7,7 @@ var Store = (function () {
       settings: { company: '', lastBackup: '' },
       stoneTypes: [], devices: [], production: [],
       warehouses: [], items: [], txns: [], reminders: [],
+      coups: [], pallets: [],
       seq: 100
     };
   };
@@ -107,6 +108,28 @@ var Store = (function () {
     });
     d.reminders.push({ id: 'r' + (++d.seq), title: 'جلسه ماهانه بررسی آمار تولید', date: shiftDays(nowKey, -12), importance: 'عادی', desc: 'برگزار شد', done: true });
 
+    // انبار کوپ (نمونه)
+    var coupDefs = [
+      { code: 'ک-۱۰۰', days: -34, sti: 0, sort: 'زرد سوپر', L: 190, W: 105, H: 145, tons: 10.9, st: 'بریده‌شده', cut: -8 },
+      { code: 'ک-۱۰۱', days: -25, sti: 0, sort: 'زرد سوپر', L: 200, W: 115, H: 160, tons: 13.8, st: 'در انبار' },
+      { code: 'ک-۱۰۲', days: -14, sti: 0, sort: 'کرم درجه یک', L: 185, W: 110, H: 150, tons: 11.6, st: 'در انبار' },
+      { code: 'ک-۱۰۳', days: -6, sti: 1, sort: 'سفید ابرودار', L: 210, W: 125, H: 155, tons: 15.2, st: 'در انبار' }
+    ];
+    coupDefs.forEach(function (c) {
+      d.seq += 1;
+      d.coups.push({ id: 'r' + d.seq, code: c.code, date: shiftDays(nowKey, c.days), stoneTypeId: d.stoneTypes[c.sti].id, sort: c.sort, L: c.L, W: c.W, H: c.H, tons: c.tons, status: c.st, cutDate: c.cut ? shiftDays(nowKey, c.cut) : '', note: '' });
+    });
+
+    // پالت‌های فرآوری (نمونه): [طول، عرض، تعداد] بر حسب سانتی‌متر
+    var palDefs = [
+      { code: 'P-101', days: -9, sti: 0, note: 'پالت آهنی — کنار سالن صیقل', items: [[60, 40, 28], [60, 30, 14]] },
+      { code: 'P-102', days: -4, sti: 1, note: '', items: [[80, 40, 22], [80, 60, 8], [60, 40, 10]] }
+    ];
+    palDefs.forEach(function (p) {
+      d.seq += 1;
+      d.pallets.push({ id: 'r' + d.seq, code: p.code, date: shiftDays(nowKey, p.days), stoneTypeId: d.stoneTypes[p.sti].id, note: p.note, items: p.items.map(function (x) { return { L: x[0], W: x[1], qty: x[2] }; }) });
+    });
+
     d.settings.lastBackup = '';
     return d;
   }
@@ -174,6 +197,9 @@ var Store = (function () {
     }
     data = obj;
     if (!data.seq) data.seq = 5000;
+    // سازگاری با نسخه‌های قبلی پشتیبان
+    if (!Array.isArray(data.coups)) data.coups = [];
+    if (!Array.isArray(data.pallets)) data.pallets = [];
     save();
   }
   function wipe(demo) {

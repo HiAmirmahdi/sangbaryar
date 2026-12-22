@@ -9,27 +9,27 @@ var Reports = (function () {
     var css = [
       '.pdf-page{width:794px;height:1123px;background:#ffffff;display:flex;flex-direction:column;box-sizing:border-box;',
       'padding:34px 38px;font-family:Vazirmatn,Tahoma,sans-serif;color:#1e2a3b;margin-bottom:10px}',
-      '.pdf-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2e6bf0;padding-bottom:12px;margin-bottom:16px}',
+      '.pdf-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #FFC500;padding-bottom:12px;margin-bottom:16px}',
       '.pdf-brand{display:flex;align-items:center;gap:10px}',
-      '.pdf-logo{width:44px;height:44px;border-radius:12px;background:#2e6bf0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}',
+      '.pdf-logo{width:44px;height:44px;border-radius:12px;background:#141414;color:#FFC500;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}',
       '.pdf-co{font-size:16px;font-weight:800}',
       '.pdf-sub{font-size:11px;color:#6b7a90}',
       '.pdf-meta{text-align:left;font-size:11.5px;color:#4a5a72;line-height:2}',
       '.pdf-title{font-size:19px;font-weight:800;margin-bottom:4px}',
       '.pdf-filters{font-size:11.5px;color:#6b7a90;margin-bottom:14px}',
       '.pdf-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}',
-      '.pdf-chip{background:#eef4ff;color:#2257c9;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700}',
+      '.pdf-chip{background:#fff3c2;color:#7a5f00;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700}',
       '.pdf-tbl{width:100%;border-collapse:collapse;font-size:12.5px}',
-      '.pdf-tbl th{background:#e8f0fe;border:1px solid #c9dbf8;padding:8px 7px;font-size:12px;text-align:right;color:#1e2a3b}',
-      '.pdf-tbl td{border:1px solid #dde6f2;padding:7px 7px;text-align:right;white-space:nowrap}',
-      '.pdf-tbl tr:nth-child(even) td{background:#f7faff}',
-      '.pdf-tbl tr.tot td{background:#eef4ff;font-weight:800;border-top:2px solid #2e6bf0}',
-      '.pdf-foot{margin-top:auto;border-top:1px solid #d9e2ee;padding-top:10px;display:flex;justify-content:space-between;color:#6b7a90;font-size:11px}',
+      '.pdf-tbl th{background:#fff1bf;border:1px solid #ecd98e;padding:8px 7px;font-size:12px;text-align:right;color:#201a06}',
+      '.pdf-tbl td{border:1px solid #e6e2cf;padding:7px 7px;text-align:right;white-space:nowrap}',
+      '.pdf-tbl tr:nth-child(even) td{background:#fffdf2}',
+      '.pdf-tbl tr.tot td{background:#fff3c2;font-weight:800;border-top:2px solid #FFC500}',
+      '.pdf-foot{margin-top:auto;border-top:1px solid #ddd8c2;padding-top:10px;display:flex;justify-content:space-between;color:#6b7a90;font-size:11px}',
       '.pdf-kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}',
-      '.pdf-kpi{width:calc(33.3% - 7px);box-sizing:border-box;border:1px solid #dde6f2;border-radius:12px;padding:12px 14px}',
+      '.pdf-kpi{width:calc(33.3% - 7px);box-sizing:border-box;border:1px solid #e6e2cf;border-radius:12px;padding:12px 14px}',
       '.pdf-kpi .l{font-size:11.5px;color:#6b7a90}',
       '.pdf-kpi .v{font-size:18px;font-weight:800;margin-top:3px}',
-      '.pdf-sec{font-size:14px;font-weight:800;color:#2257c9;margin:14px 0 8px}',
+      '.pdf-sec{font-size:14px;font-weight:800;color:#8a6d00;margin:14px 0 8px}',
       '.pdf-note{font-size:11px;color:#8a97ab;margin-top:10px}'
     ].join('');
     var st = document.createElement('style');
@@ -37,8 +37,18 @@ var Reports = (function () {
     document.head.appendChild(st);
   }
 
-  /* ---------- ذخیره فایل (اندروید / دسکتاپ / مرورگر) ---------- */
+  /* ---------- ذخیره فایل (ویندوز / اندروید / مرورگر) ---------- */
   function saveFile(blob, filename) {
+    if (window.ElectronBridge && window.ElectronBridge.saveFile) {
+      // در نسخه ویندوز: ذخیره مستقیم روی دیسک از طریق دیالوگ Save (بدون مکانیزم دانلود مرورگری)
+      blobToB64Promise(blob).then(function (b64) {
+        window.ElectronBridge.saveFile(filename, b64).then(function (p) {
+          if (p) App.toast('فایل ذخیره شد: ' + p, 'ok');
+          else App.toast('ذخیره فایل لغو شد.', '');
+        }).catch(function (e) { App.toast('ذخیره ناموفق بود: ' + ((e && e.message) || e), 'err'); });
+      });
+      return;
+    }
     if (window.AndroidBridge && window.AndroidBridge.saveFile) {
       var reader = new FileReader();
       reader.onload = function () {
@@ -405,6 +415,109 @@ var Reports = (function () {
     return pagesToPDF(pages, 'گزارش-کلی-مدیریتی-' + Jalali.todayKey() + '.pdf');
   }
 
+  /* ================= گزارش انبار کوپ ================= */
+  function coupsReport() {
+    var rows = Store.get().coups.map(function (c) {
+      return {
+        code: c.code, date: c.date, st: Store.stoneName(c.stoneTypeId), sort: c.sort || '—',
+        dims: Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H),
+        tons: c.tons,
+        sqm: Math.round((Number(c.tons) || 0) * (Store.stoneFactor(c.stoneTypeId) || 0) * 10) / 10,
+        status: c.status, cut: c.cutDate ? Jalali.fmt(c.cutDate) : '—'
+      };
+    });
+    var inS = rows.filter(function (r) { return r.status === 'در انبار'; });
+    var wIn = inS.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0);
+    var sqIn = inS.reduce(function (a, r) { return a + r.sqm; }, 0);
+    var cols = [
+      { label: 'کد کوپ', key: 'code', fmt: function (r) { return '<b>' + esc(r.code) + '</b>'; } },
+      { label: 'تاریخ ورود', key: 'date', fmt: function (r) { return Jalali.fmt(r.date); } },
+      { label: 'نوع سنگ', key: 'st', fmt: function (r) { return esc(r.st); } },
+      { label: 'سورت / رنگ', key: 'sort', fmt: function (r) { return esc(r.sort); } },
+      { label: 'ابعاد (cm)', key: 'dims', fmt: function (r) { return r.dims; } },
+      { label: 'وزن (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } },
+      { label: 'متراژ تخمینی (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 1) + '</b>'; } },
+      { label: 'وضعیت', key: 'status', fmt: function (r) { return esc(r.status) + (r.cut !== '—' ? ' — ' + r.cut : ''); } }
+    ];
+    var pages = buildTablePages({
+      title: 'گزارش انبار کوپ (ورودی کارخانه)',
+      rangeText: '', filters: '',
+      chips: [
+        'تعداد کل کوپ: ' + Jalali.faNum(rows.length),
+        'در انبار: ' + Jalali.faNum(inS.length),
+        'وزن در انبار: ' + Jalali.faFloat(wIn, 1) + ' تن',
+        'متراژ تخمینی قابل تولید: ' + Jalali.faFloat(sqIn, 1) + ' م²'
+      ],
+      cols: cols, rows: rows,
+      totRow: { code: 'جمع کل', date: '', st: '', sort: '', dims: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 1), sqm: Jalali.faFloat(rows.reduce(function (a, r) { return a + r.sqm; }, 0), 1), status: '', cut: '' }
+    });
+    return pagesToPDF(pages, 'گزارش-انبار-کوپ-' + Jalali.todayKey() + '.pdf');
+  }
+
+  /* ================= گزارش پالت‌های فرآوری ================= */
+  function palletSqmOf(p) {
+    return Math.round(p.items.reduce(function (a, it) {
+      return a + (Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000;
+    }, 0) * 100) / 100;
+  }
+
+  function palletsReport(opts) {
+    var D = Store.get();
+    var rk = Store.rangeKeys(opts && opts.range || 'all');
+    var ps = D.pallets.filter(function (p) { return p.date >= rk[0] && p.date <= rk[1]; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var rows = ps.map(function (p) {
+      var n = p.items.reduce(function (a, it) { return a + (Number(it.qty) || 0); }, 0);
+      return { code: p.code, date: p.date, st: Store.stoneName(p.stoneTypeId), n: n, kinds: p.items.length, sqm: palletSqmOf(p), note: p.note };
+    });
+    var tSqm = rows.reduce(function (a, r) { return a + r.sqm; }, 0);
+    var tN = rows.reduce(function (a, r) { return a + r.n; }, 0);
+    var pages = buildTablePages({
+      title: 'گزارش فرآوری (پالت‌های آهنی)',
+      rangeText: rangeText(opts && opts.range || 'all'), filters: '',
+      chips: [
+        'تعداد پالت: ' + Jalali.faNum(rows.length),
+        'مجموع متراژ: ' + Jalali.faFloat(tSqm, 2) + ' م²',
+        'مجموع تعداد سنگ: ' + Jalali.faNum(tN),
+        'میانگین: ' + (rows.length ? Jalali.faFloat(tSqm / rows.length, 2) : '—') + ' م²/پالت'
+      ],
+      cols: [
+        { label: 'کد پالت', key: 'code', fmt: function (r) { return '<b>' + esc(r.code) + '</b>'; } },
+        { label: 'تاریخ', key: 'date', fmt: function (r) { return Jalali.fmt(r.date); } },
+        { label: 'نوع سنگ', key: 'st', fmt: function (r) { return esc(r.st); } },
+        { label: 'انواع ابعاد', key: 'kinds', fmt: function (r) { return Jalali.faNum(r.kinds); } },
+        { label: 'تعداد سنگ', key: 'n', fmt: function (r) { return Jalali.faNum(r.n); } },
+        { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 2) + '</b>'; } },
+        { label: 'توضیح', key: 'note', fmt: function (r) { return esc(r.note || ''); } }
+      ],
+      rows: rows,
+      totRow: { code: 'جمع کل', date: '', st: '', kinds: '', n: Jalali.faNum(tN), sqm: Jalali.faFloat(tSqm, 2), note: '' }
+    });
+    // ریز سنگ‌های هر پالت
+    var items = [];
+    ps.forEach(function (p) {
+      p.items.forEach(function (it) {
+        items.push({ code: p.code, dims: Jalali.faNum(it.L) + ' × ' + Jalali.faNum(it.W), qty: it.qty, sqm: Math.round((Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000 * 100) / 100 });
+      });
+    });
+    if (items.length) {
+      pages = pages.concat(buildTablePages({
+        title: 'ریز سنگ‌های روی پالت‌ها',
+        rangeText: '', filters: '',
+        chips: null,
+        cols: [
+          { label: 'کد پالت', key: 'code', fmt: function (r) { return esc(r.code); } },
+          { label: 'ابعاد سنگ (cm)', key: 'dims', fmt: function (r) { return r.dims; } },
+          { label: 'تعداد', key: 'qty', fmt: function (r) { return Jalali.faNum(r.qty); } },
+          { label: 'متراژ (م²)', key: 'sqm', fmt: function (r) { return '<b>' + Jalali.faFloat(r.sqm, 2) + '</b>'; } }
+        ],
+        rows: items,
+        totRow: { code: 'جمع', dims: '', qty: Jalali.faNum(tN), sqm: Jalali.faFloat(tSqm, 2) }
+      }));
+    }
+    return pagesToPDF(pages, 'گزارش-فرآوری-پالت‌ها-' + Jalali.todayKey() + '.pdf');
+  }
+
   /* ================= پشتیبان‌گیری ================= */
   function backupBlob() {
     return new Blob([Store.exportJSON()], { type: 'application/json;charset=utf-8' });
@@ -429,6 +542,8 @@ var Reports = (function () {
     txnsReport: txnsReport,
     remindersReport: remindersReport,
     devicesReport: devicesReport,
+    coupsReport: coupsReport,
+    palletsReport: palletsReport,
     overviewReport: overviewReport,
     downloadBackup: downloadBackup,
     shareBackup: shareBackup

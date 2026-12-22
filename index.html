@@ -24,7 +24,9 @@
     <nav class="nav" id="nav">
       <a href="#" class="nav-item active" data-page="dashboard"><span class="nav-ico" data-ico="home"></span><span>داشبورد</span></a>
       <a href="#" class="nav-item" data-page="production"><span class="nav-ico" data-ico="gauge"></span><span>آنالیز تولید</span></a>
+      <a href="#" class="nav-item" data-page="pallets"><span class="nav-ico" data-ico="layers"></span><span>فرآوری (پالت‌ها)</span></a>
       <a href="#" class="nav-item" data-page="devices"><span class="nav-ico" data-ico="cpu"></span><span>دستگاه‌ها</span></a>
+      <a href="#" class="nav-item" data-page="coups"><span class="nav-ico" data-ico="archive"></span><span>انبار کوپ</span></a>
       <a href="#" class="nav-item" data-page="warehouse"><span class="nav-ico" data-ico="box"></span><span>انبارداری</span></a>
       <a href="#" class="nav-item" data-page="reminders"><span class="nav-ico" data-ico="bell"></span><span>یادآوری‌ها</span><span class="nav-badge" id="remBadge">0</span></a>
       <a href="#" class="nav-item" data-page="reports"><span class="nav-ico" data-ico="file"></span><span>گزارش‌گیری</span></a>
@@ -33,7 +35,7 @@
     </nav>
 
     <div class="sidebar-foot">
-      <span class="ver-chip">نسخه ۱.۰.۰</span>
+      <span class="ver-chip">نسخه ۱.۱.۰</span>
     </div>
   </aside>
 
@@ -75,8 +77,8 @@
             <div class="card-head">
               <h3>روند تولید (۶ ماه اخیر)</h3>
               <div class="legend-chips">
-                <span class="lc"><i class="dot" style="background:#2e6bf0"></i> متراژ (م²)</span>
-                <span class="lc"><i class="dot" style="background:#10b981"></i> وزن کوپ (تن)</span>
+                <span class="lc"><i class="dot" style="background:#FFC500"></i> متراژ (م²)</span>
+                <span class="lc"><i class="dot" style="background:#2fd583"></i> وزن کوپ (تن)</span>
               </div>
             </div>
             <div class="chart-box"><canvas id="chTrend"></canvas></div>
@@ -157,6 +159,34 @@
           </div>
           <div class="sum-strip" id="prodSum"></div>
         </div>
+      </section>
+
+      <!-- ============ فرآوری (پالت‌های آهنی) ============ -->
+      <section class="page" id="page-pallets">
+        <div class="page-head"><h1>فرآوری — پالت‌های آهنی</h1>
+          <div class="head-tools">
+            <button class="btn btn-light btn-sm" id="palPdfBtn"><span data-ico="file"></span> خروجی PDF</button>
+          </div>
+        </div>
+        <p class="muted-sm pad-x" style="margin-bottom:14px">سنگ‌های بریده‌شده روی پالت‌های آهنی را با ابعاد (طول × عرض سانتی‌متر) و تعداد ثبت کنید؛ متراژ هر قلم و خروجی کل هر پالت به‌صورت خودکار بر حسب متر مربع محاسبه می‌شود.</p>
+        <div class="sum-strip" id="palSum" style="margin:0 0 16px"></div>
+
+        <div class="card">
+          <div class="card-head"><h3>ثبت پالت جدید</h3></div>
+          <form id="palForm" class="form-grid">
+            <label class="fg"><span>کد پالت</span><input type="text" name="code" placeholder="خودکار — مثلاً P-101"></label>
+            <label class="fg"><span>تاریخ</span><div class="date-row">
+              <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
+            </div></label>
+            <label class="fg"><span>نوع سنگ</span><select name="stoneTypeId" required></select></label>
+            <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری — مثلاً محل پالت در سالن"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="palSubmit">ثبت پالت</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="pal-grid" id="palGrid"></div>
       </section>
 
       <!-- ============ دستگاه‌ها ============ -->
@@ -303,6 +333,56 @@
         </div>
       </section>
 
+      <!-- ============ انبار کوپ ============ -->
+      <section class="page" id="page-coups">
+        <div class="page-head"><h1>انبار کوپ</h1>
+          <div class="head-tools">
+            <button class="btn btn-light btn-sm" id="coupPdfBtn"><span data-ico="file"></span> خروجی PDF</button>
+          </div>
+        </div>
+        <p class="muted-sm pad-x" style="margin-bottom:14px">کوپ‌های ورودی از کارگاه یا معدن را با ابعاد و وزن ثبت کنید؛ بر اساس ضریب تبدیل هر نوع سنگ، متراژ تخمینی قابل تولید از هر کوپ محاسبه می‌شود و پس از برش، وضعیت کوپ تغییر می‌کند.</p>
+        <div class="sum-strip" id="coupSum" style="margin:0 0 16px"></div>
+
+        <div class="card">
+          <div class="card-head"><h3 id="coupFormTitle">ثبت کوپ جدید</h3></div>
+          <form id="coupForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label class="fg"><span>کد / پلاک کوپ</span><input type="text" name="code" placeholder="خودکار — مثلاً ک-۱۰۱"></label>
+            <label class="fg"><span>تاریخ ورود</span><div class="date-row">
+              <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
+            </div></label>
+            <label class="fg"><span>نوع سنگ</span><select name="stoneTypeId" required></select></label>
+            <label class="fg"><span>سورت / رنگ</span><input type="text" name="sort" placeholder="مثلاً زرد سوپر"></label>
+            <label class="fg"><span>طول (سانتی‌متر)</span><input type="number" name="L" step="0.1" min="0" required placeholder="200"></label>
+            <label class="fg"><span>عرض (سانتی‌متر)</span><input type="number" name="W" step="0.1" min="0" required placeholder="115"></label>
+            <label class="fg"><span>ارتفاع (سانتی‌متر)</span><input type="number" name="H" step="0.1" min="0" required placeholder="150"></label>
+            <label class="fg"><span>وزن (تن)</span><input type="number" name="tons" step="0.01" min="0" required placeholder="13.5"></label>
+            <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری — مثلاً منبع خرید"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="coupSubmit">ثبت کوپ</button>
+              <button type="button" class="btn btn-light hidden" id="coupCancel">انصراف</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="filters">
+          <div class="range-chips" id="coupFilter">
+            <button class="chip active" data-f="all">همه</button>
+            <button class="chip" data-f="in">در انبار</button>
+            <button class="chip" data-f="cut">بریده‌شده</button>
+          </div>
+          <select id="coupFStone"></select>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="tbl" id="coupTable">
+              <thead><tr><th>کد کوپ</th><th>تاریخ ورود</th><th>نوع سنگ</th><th>سورت / رنگ</th><th>ابعاد (cm)</th><th>وزن (تن)</th><th>متراژ تخمینی (م²)</th><th>وضعیت</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- ============ یادآوری‌ها ============ -->
       <section class="page" id="page-reminders">
         <div class="page-head"><h1>یادآوری‌ها</h1>
@@ -422,7 +502,7 @@
         </div>
         <div class="card">
           <div class="card-head"><h3>درباره برنامه</h3></div>
-          <p class="muted-sm pad-x">سنگبریار نسخه ۱.۰.۰ — سامانه مدیریت تولید، انبار و یادآوری کارخانه سنگبری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
+          <p class="muted-sm pad-x">سنگبریار نسخه ۱.۱.۰ — سامانه مدیریت تولید، انبار کوپ، فرآوری پالت‌ها، انبارداری و یادآوری کارخانه سنگبری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
         </div>
       </section>
 

@@ -28,7 +28,9 @@ var App = (function () {
     calendar: svg('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
     clock: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
     menu: svg('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>'),
-    x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')
+    x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+    archive: svg('<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
+    layers: svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>')
   };
   function injectIcons() {
     $all('[data-ico]').forEach(function (el) {
@@ -107,6 +109,7 @@ var App = (function () {
     txnRange: 'all', txnFType: 'all', txnFItem: 'all',
     remFilter: 'open',
     repRange: 'all', repFDevice: 'all', repFStone: 'all',
+    coupFilter: 'all', coupFStone: 'all',
     charts: {}
   };
 
@@ -121,7 +124,7 @@ var App = (function () {
     var renderers = {
       dashboard: renderDashboard, production: renderProduction, devices: renderDevices,
       warehouse: renderWarehouse, reminders: renderReminders, reports: renderReportsPage,
-      backup: renderBackup, settings: renderSettings
+      backup: renderBackup, settings: renderSettings, coups: renderCoups, pallets: renderPallets
     };
     if (renderers[name]) renderers[name]();
     $('#content').scrollTop = 0;
@@ -184,6 +187,16 @@ var App = (function () {
     });
   }
 
+  /* ---------- محاسبات انبار کوپ و پالت فرآوری ---------- */
+  function coupSqmEst(c) {
+    return Math.round((Number(c.tons) || 0) * (Store.stoneFactor(c.stoneTypeId) || 0) * 10) / 10;
+  }
+  function palletSqm(p) {
+    return Math.round((p.items || []).reduce(function (a, it) {
+      return a + (Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000;
+    }, 0) * 100) / 100;
+  }
+
   function renderDashboard() {
     var D = Store.get();
     var months = monthTotals();
@@ -199,15 +212,20 @@ var App = (function () {
       return { cls: p > 0 ? 'up' : 'down', txt: (p > 0 ? '▲ +' : '▼ −') + Jalali.faNum(Math.abs(p)) + '٪' };
     }
     var d1 = delta(cur.sqm, prev.sqm), d2 = delta(cur.tons, prev.tons);
+    var thisMonth = Jalali.todayKey().slice(0, 8);
+    var palM = sum(D.pallets.filter(function (p) { return p.date.slice(0, 8) === thisMonth; }), palletSqm);
+    var palPrevM = sum(D.pallets.filter(function (p) { return p.date.slice(0, 8) === Jalali.addMonths(thisMonth, -1).slice(0, 8); }), palletSqm);
     var pastel = {
       blue: 'background:var(--primary-soft);color:var(--primary)',
       green: 'background:var(--green-soft);color:var(--green)',
-      orange: 'background:var(--orange-soft);color:#c07a00',
+      orange: 'background:var(--orange-soft);color:#f5a623',
       purple: 'background:var(--purple-soft);color:var(--purple)'
     };
     $('#kpiGrid').innerHTML = [
       kpi('gauge', pastel.blue, 'متراژ تولید این ماه', Jalali.faFloat(cur.sqm, 1) + ' <small style="font-size:13px">م²</small>', d1, 'نسبت به ماه قبل'),
+      kpi('layers', pastel.orange, 'فرآوری این ماه (پالت)', Jalali.faFloat(palM, 2) + ' <small style="font-size:13px">م²</small>', delta(palM, palPrevM), 'خروجی پالت‌های آهنی'),
       kpi('box', pastel.green, 'وزن کوپ این ماه', Jalali.faFloat(cur.tons, 1) + ' <small style="font-size:13px">تن</small>', d2, 'نسبت به ماه قبل'),
+      kpi('archive', pastel.purple, 'انبار کوپ', Jalali.faNum(D.coups.filter(function (c) { return c.status === 'در انبار'; }).length) + ' <small style="font-size:13px">کوپ</small>', { cls: 'flat', txt: Jalali.faFloat(sum(D.coups.filter(function (c) { return c.status === 'در انبار'; }), function (c) { return c.tons; }), 1) + ' تن' }, 'آماده برش'),
       kpi('bell', pastel.orange, 'یادآوری‌های فوری', Jalali.faNum(urgent), { cls: 'flat', txt: 'گذشته و امروز' }, 'در انتظار پیگیری'),
       kpi('db', pastel.purple, 'هشدار موجودی انبار', Jalali.faNum(low.length), { cls: 'flat', txt: 'کالای زیر حد' }, 'نیازمند سفارش'),
       kpi('cpu', pastel.blue, 'دستگاه‌های فعال', Jalali.faNum(active) + ' <small style="font-size:13px">از ' + Jalali.faNum(D.devices.length) + '</small>', { cls: 'up', txt: 'موجود: ' + Jalali.faNum(D.devices.length) }, 'وضعیت خطوط تولید')
@@ -222,8 +240,8 @@ var App = (function () {
       data: {
         labels: labels,
         datasets: [
-          { type: 'line', label: 'متراژ (م²)', data: months.slice(1).map(function (m) { return Math.round(m.sqm * 10) / 10; }), borderColor: '#2e6bf0', backgroundColor: 'rgba(46,107,240,.12)', fill: true, tension: .4, borderWidth: 3, pointRadius: 3, yAxisID: 'y1' },
-          { label: 'وزن کوپ (تن)', data: months.slice(1).map(function (m) { return Math.round(m.tons * 10) / 10; }), backgroundColor: '#10b981', borderRadius: 8, maxBarThickness: 34, yAxisID: 'y' }
+          { type: 'line', label: 'متراژ (م²)', data: months.slice(1).map(function (m) { return Math.round(m.sqm * 10) / 10; }), borderColor: '#FFC500', backgroundColor: 'rgba(255,197,0,.14)', fill: true, tension: .4, borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#FFC500', yAxisID: 'y1' },
+          { label: 'وزن کوپ (تن)', data: months.slice(1).map(function (m) { return Math.round(m.tons * 10) / 10; }), backgroundColor: '#2fd583', borderRadius: 8, maxBarThickness: 34, yAxisID: 'y' }
         ]
       },
       options: chartOpts({
@@ -239,7 +257,7 @@ var App = (function () {
       return { name: d.name, v: sum(rows6.filter(function (r) { return r.deviceId === d.id; }), function (r) { return r.sqm; }) };
     }).sort(function (a, b) { return b.v - a.v; });
     var maxD = perDev.length ? perDev[0].v : 1;
-    var cols = ['#2e6bf0', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+    var cols = ['#FFC500', '#2fd583', '#ff8a3d', '#a78bfa', '#38bdf8', '#f472b6'];
     $('#devBars').innerHTML = perDev.length ? perDev.map(function (x, i) {
       var pc = maxD ? Math.round(x.v / maxD * 100) : 0;
       return '<div class="bar-row"><div class="bar-top"><i class="dot" style="background:' + cols[i % 6] + '"></i><span class="bar-name">' + esc(x.name) + '</span><span class="bar-val">' + Jalali.faFloat(x.v, 0) + ' م²</span></div><div class="bar-track"><div class="bar-fill" style="width:' + pc + '%;background:' + cols[i % 6] + '"></div></div></div>';
@@ -251,14 +269,14 @@ var App = (function () {
     }).filter(function (x) { return x.v > 0; });
     makeChart('chStone', {
       type: 'doughnut',
-      data: { labels: perStone.map(function (x) { return x.name; }), datasets: [{ data: perStone.map(function (x) { return Math.round(x.v); }), backgroundColor: cols, borderWidth: 3, borderColor: '#fff' }] },
+      data: { labels: perStone.map(function (x) { return x.name; }), datasets: [{ data: perStone.map(function (x) { return Math.round(x.v); }), backgroundColor: cols, borderWidth: 3, borderColor: '#14161a' }] },
       options: doughnutOpts()
     });
-    var stMap = { 'فعال': '#10b981', 'توقف': '#f59e0b', 'تعمیرات': '#ef4444' };
+    var stMap = { 'فعال': '#2fd583', 'توقف': '#f5a623', 'تعمیرات': '#ff5a5a' };
     var devStatus = ['فعال', 'توقف', 'تعمیرات'].map(function (s) { return { name: s, v: D.devices.filter(function (d) { return d.status === s; }).length }; }).filter(function (x) { return x.v > 0; });
     makeChart('chDevice', {
       type: 'doughnut',
-      data: { labels: devStatus.map(function (x) { return x.name; }), datasets: [{ data: devStatus.map(function (x) { return x.v; }), backgroundColor: devStatus.map(function (x) { return stMap[x.name]; }), borderWidth: 3, borderColor: '#fff' }] },
+      data: { labels: devStatus.map(function (x) { return x.name; }), datasets: [{ data: devStatus.map(function (x) { return x.v; }), backgroundColor: devStatus.map(function (x) { return stMap[x.name]; }), borderWidth: 3, borderColor: '#14161a' }] },
       options: doughnutOpts()
     });
 
@@ -266,7 +284,7 @@ var App = (function () {
     var open = Store.sortReminders(D.reminders.filter(function (r) { return !r.done; })).slice(0, 5);
     $('#dashRems').innerHTML = open.length ? open.map(function (r) {
       var st = remStatus(r);
-      var dotc = st.cls === 'st-danger' ? '#ef4444' : st.cls === 'st-warn' ? '#f59e0b' : st.cls === 'st-mid' ? '#eab308' : '#2e6bf0';
+      var dotc = st.cls === 'st-danger' ? '#ff5a5a' : st.cls === 'st-warn' ? '#f5a623' : st.cls === 'st-mid' ? '#e9c93d' : '#FFC500';
       return '<div class="mini-item"><i class="mini-dot" style="background:' + dotc + '"></i><div><div class="t">' + esc(r.title) + (r.importance === 'مهم' ? ' <span class="status-pill st-danger">مهم</span>' : '') + '</div><div class="d">' + Jalali.fmt(r.date) + ' — ' + st.label + '</div></div></div>';
     }).join('') : '<p class="muted-sm">یادآوری بازی ندارید. ✅</p>';
 
@@ -313,9 +331,13 @@ var App = (function () {
     if (ui.charts[id]) { ui.charts[id].destroy(); delete ui.charts[id]; }
     var cv = document.getElementById(id);
     if (!cv || !window.Chart) return;
+    // تم تیره
+    Chart.defaults.color = '#aeb7c4';
+    Chart.defaults.borderColor = '#242a33';
+    Chart.defaults.font.family = 'Vazirmatn';
     cfg.options = cfg.options || {};
     cfg.options.plugins = cfg.options.plugins || {};
-    cfg.options.plugins.tooltip = { rtl: true, bodyFont: { family: 'Vazirmatn' }, titleFont: { family: 'Vazirmatn' } };
+    cfg.options.plugins.tooltip = { rtl: true, bodyFont: { family: 'Vazirmatn' }, titleFont: { family: 'Vazirmatn' }, backgroundColor: '#22262d', borderColor: '#3a3f4a', borderWidth: 1, titleColor: '#f3f5f9', bodyColor: '#f3f5f9' };
     ui.charts[id] = new Chart(cv.getContext('2d'), cfg);
   }
 
@@ -649,6 +671,195 @@ var App = (function () {
     });
   }
 
+  /* ================= انبار کوپ ================= */
+  function renderCoups() {
+    var D = Store.get();
+    fillSelect($('#coupFStone'), D.stoneTypes, 'all', 'همه انواع سنگ', ui.coupFStone);
+    var f = $('#coupForm');
+    var keepStone = f.stoneTypeId.value;
+    fillSelect(f.stoneTypeId, D.stoneTypes);
+    if (keepStone && D.stoneTypes.some(function (s) { return s.id === keepStone; })) f.stoneTypeId.value = keepStone;
+
+    var rows = D.coups.filter(function (c) {
+      if (ui.coupFilter === 'in' && c.status !== 'در انبار') return false;
+      if (ui.coupFilter === 'cut' && c.status !== 'بریده‌شده') return false;
+      if (ui.coupFStone !== 'all' && c.stoneTypeId !== ui.coupFStone) return false;
+      var q = ui.search.trim();
+      if (q && ((c.code || '') + ' ' + Store.stoneName(c.stoneTypeId) + ' ' + (c.sort || '') + ' ' + (c.note || '')).indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+    var inS = D.coups.filter(function (c) { return c.status === 'در انبار'; });
+    $('#coupSum').innerHTML =
+      '<span class="sum-item">کوپ در انبار <b>' + Jalali.faNum(inS.length) + '</b></span>' +
+      '<span class="sum-item">وزن در انبار <b>' + Jalali.faFloat(sum(inS, function (c) { return c.tons; }), 1) + ' تن</b></span>' +
+      '<span class="sum-item">متراژ تخمینی قابل تولید <b style="color:var(--primary)">' + Jalali.faFloat(sum(inS, coupSqmEst), 1) + ' م²</b></span>' +
+      '<span class="sum-item">بریده‌شده <b>' + Jalali.faNum(D.coups.length - inS.length) + '</b></span>';
+
+    var tb = $('#coupTable tbody');
+    tb.innerHTML = rows.length ? rows.map(function (c) {
+      var isCut = c.status === 'بریده‌شده';
+      return '<tr><td><b>' + esc(c.code) + '</b></td><td>' + Jalali.fmt(c.date) + '</td><td>' + esc(Store.stoneName(c.stoneTypeId)) + '</td><td>' + esc(c.sort || '—') + '</td>' +
+        '<td class="num">' + Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H) + '</td>' +
+        '<td class="num">' + Jalali.faFloat(c.tons, 1) + '</td>' +
+        '<td class="num" style="color:var(--primary)">' + Jalali.faFloat(coupSqmEst(c), 1) + '</td>' +
+        '<td><span class="status-pill ' + (isCut ? 'st-done' : 'st-ok') + '">' + esc(c.status) + (isCut && c.cutDate ? ' — ' + Jalali.fmt(c.cutDate) : '') + '</span></td>' +
+        '<td>' + (isCut ? '' : '<button class="row-btn" data-act="cutCoup" data-id="' + c.id + '" title="برش شد (خروج از انبار)" style="color:var(--green)">' + ICONS.check + '</button>') +
+        '<button class="row-btn edit" data-act="editCoup" data-id="' + c.id + '" title="ویرایش">' + ICONS.pencil + '</button>' +
+        '<button class="row-btn del" data-act="delCoup" data-id="' + c.id + '" title="حذف">' + ICONS.trash + '</button></td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="9">کوپی ثبت نشده است.</td></tr>';
+  }
+
+  function bindCoups() {
+    var form = $('#coupForm');
+    fillDateSelects(form);
+    writeDate(form);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var obj = {
+        code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value, sort: form.sort.value.trim(),
+        L: parseFloat(form.L.value) || 0, W: parseFloat(form.W.value) || 0, H: parseFloat(form.H.value) || 0,
+        tons: parseFloat(form.tons.value) || 0, status: 'در انبار', cutDate: '', note: form.note.value.trim()
+      };
+      var id = form.id.value;
+      if (id) {
+        var old = Store.byId('coups', id);
+        obj.status = old ? old.status : 'در انبار';
+        obj.cutDate = old ? old.cutDate : '';
+        Store.update('coups', id, obj); toast('کوپ ویرایش شد.', 'ok');
+      } else {
+        if (!obj.code) obj.code = 'ک-' + Jalali.faNum(Store.get().coups.length + 101);
+        Store.add('coups', obj); toast('کوپ در انبار ثبت شد.', 'ok');
+      }
+      resetCoupForm(); renderCoups();
+    });
+    $('#coupCancel').addEventListener('click', resetCoupForm);
+    $all('#coupFilter .chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        $all('#coupFilter .chip').forEach(function (x) { x.classList.remove('active'); });
+        c.classList.add('active'); ui.coupFilter = c.getAttribute('data-f'); renderCoups();
+      });
+    });
+    $('#coupFStone').addEventListener('change', function () { ui.coupFStone = this.value; renderCoups(); });
+    $('#coupPdfBtn').addEventListener('click', function () { Reports.coupsReport(); });
+  }
+  function resetCoupForm() {
+    var f = $('#coupForm'); f.reset(); f.id.value = ''; writeDate(f);
+    $('#coupFormTitle').textContent = 'ثبت کوپ جدید'; $('#coupSubmit').textContent = 'ثبت کوپ'; $('#coupCancel').classList.add('hidden');
+  }
+  function editCoup(id) {
+    var c = Store.byId('coups', id); if (!c) return;
+    var f = $('#coupForm');
+    f.id.value = c.id; writeDate(f, c.date);
+    f.code.value = c.code || ''; f.stoneTypeId.value = c.stoneTypeId; f.sort.value = c.sort || '';
+    f.L.value = c.L; f.W.value = c.W; f.H.value = c.H; f.tons.value = c.tons; f.note.value = c.note || '';
+    $('#coupFormTitle').textContent = 'ویرایش کوپ'; $('#coupSubmit').textContent = 'ذخیره تغییرات'; $('#coupCancel').classList.remove('hidden');
+    $('#page-coups .card').scrollIntoView({ behavior: 'smooth' });
+  }
+  function cutCoup(id) {
+    var c = Store.byId('coups', id); if (!c) return;
+    confirmBox('برش کوپ', 'کوپ «' + c.code + '» به‌عنوان بریده‌شده ثبت شود و از موجودی انبار کوپ خارج شود؟').then(function (ok) {
+      if (ok) {
+        Store.update('coups', id, { status: 'بریده‌شده', cutDate: Jalali.todayKey() });
+        toast('کوپ بریده‌شده ثبت شد.', 'ok');
+        renderCoups();
+      }
+    });
+  }
+  function delCoup(id) {
+    confirmBox('حذف کوپ', 'این کوپ برای همیشه حذف می‌شود. مطمئن هستید؟').then(function (ok) {
+      if (ok) { Store.remove('coups', id); toast('کوپ حذف شد.', 'ok'); resetCoupForm(); renderCoups(); }
+    });
+  }
+
+  /* ================= فرآوری (پالت‌های آهنی) ================= */
+  function renderPallets() {
+    var D = Store.get();
+    var f = $('#palForm');
+    var keepStone = f.stoneTypeId.value;
+    fillSelect(f.stoneTypeId, D.stoneTypes);
+    if (keepStone && D.stoneTypes.some(function (s) { return s.id === keepStone; })) f.stoneTypeId.value = keepStone;
+
+    var ps = D.pallets.filter(function (p) {
+      var q = ui.search.trim();
+      if (q && ((p.code || '') + ' ' + Store.stoneName(p.stoneTypeId) + ' ' + (p.note || '')).indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+    var total = sum(D.pallets, palletSqm);
+    var nStones = D.pallets.reduce(function (a, p) { return a + p.items.reduce(function (b, it) { return b + (Number(it.qty) || 0); }, 0); }, 0);
+    $('#palSum').innerHTML =
+      '<span class="sum-item">تعداد پالت <b>' + Jalali.faNum(D.pallets.length) + '</b></span>' +
+      '<span class="sum-item">مجموع متراژ فرآوری <b style="color:var(--primary)">' + Jalali.faFloat(total, 2) + ' م²</b></span>' +
+      '<span class="sum-item">میانگین هر پالت <b>' + (D.pallets.length ? Jalali.faFloat(total / D.pallets.length, 2) : '—') + ' م²</b></span>' +
+      '<span class="sum-item">مجموع تعداد سنگ <b>' + Jalali.faNum(nStones) + '</b></span>';
+
+    var g = $('#palGrid');
+    g.innerHTML = ps.length ? ps.map(function (p) {
+      var tSqm = palletSqm(p);
+      var n = p.items.reduce(function (a, it) { return a + (Number(it.qty) || 0); }, 0);
+      var rowsHtml = (p.items || []).map(function (it, i) {
+        var sq = Math.round((Number(it.L) || 0) * (Number(it.W) || 0) * (Number(it.qty) || 0) / 10000 * 100) / 100;
+        return '<div class="pal-row"><b>' + Jalali.faNum(it.L) + ' × ' + Jalali.faNum(it.W) + '</b><span>سانتیمتر</span><span>× ' + Jalali.faNum(it.qty) + ' عدد</span><span class="sqm">' + Jalali.faFloat(sq, 2) + ' م²</span>' +
+          '<button class="row-btn del" data-act="delPalItem" data-id="' + p.id + '" data-idx="' + i + '" title="حذف قلم">' + ICONS.trash + '</button></div>';
+      }).join('') || '<p class="muted-sm">هنوز سنگی روی این پالت ثبت نشده است.</p>';
+      return '<div class="pal-card">' +
+        '<div class="pal-head"><span class="pal-code">' + esc(p.code) + '</span><span class="pal-meta">' + Jalali.fmt(p.date) + ' — ' + esc(Store.stoneName(p.stoneTypeId)) + (p.note ? '<br>' + esc(p.note) : '') + '</span>' +
+        '<button class="row-btn del" data-act="delPal" data-id="' + p.id + '" title="حذف پالت" style="margin-inline-start:auto">' + ICONS.trash + '</button></div>' +
+        '<div class="pal-items">' + rowsHtml + '</div>' +
+        '<div class="pal-form">' +
+        '<label class="fg"><span>طول</span><input type="number" id="piL-' + p.id + '" min="0" step="0.1" placeholder="60"></label>' +
+        '<label class="fg"><span>عرض</span><input type="number" id="piW-' + p.id + '" min="0" step="0.1" placeholder="40"></label>' +
+        '<label class="fg"><span>تعداد</span><input type="number" id="piQ-' + p.id + '" min="1" step="1" placeholder="10"></label>' +
+        '<button class="btn btn-primary btn-sm" data-act="addPalItem" data-id="' + p.id + '">افزودن سنگ</button>' +
+        '</div>' +
+        '<div class="pal-total"><span>خروجی پالت (' + Jalali.faNum(n) + ' سنگ)</span><b>' + Jalali.faFloat(tSqm, 2) + ' م²</b></div>' +
+        '</div>';
+    }).join('') : '<div class="card" style="grid-column:1/-1"><p class="muted-sm">پالتی ثبت نشده است؛ از فرم بالا اولین پالت را ثبت کنید.</p></div>';
+  }
+
+  function bindPallets() {
+    var form = $('#palForm');
+    fillDateSelects(form);
+    writeDate(form);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var obj = {
+        code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value, note: form.note.value.trim(), items: []
+      };
+      if (!obj.code) obj.code = 'P-' + (Store.get().pallets.length + 101);
+      Store.add('pallets', obj);
+      toast('پالت «' + obj.code + '» ثبت شد؛ حالا سنگ‌ها را اضافه کنید.', 'ok');
+      form.reset(); writeDate(form);
+      renderPallets();
+    });
+    $('#palPdfBtn').addEventListener('click', function () { Reports.palletsReport({ range: 'all' }); });
+  }
+
+  function addPalItem(id) {
+    var p = Store.byId('pallets', id); if (!p) return;
+    var L = parseFloat(($('#piL-' + id) || {}).value), W = parseFloat(($('#piW-' + id) || {}).value), Q = parseInt(($('#piQ-' + id) || {}).value, 10);
+    if (!L || !W || !Q) { toast('طول، عرض و تعداد سنگ را وارد کنید.', 'err'); return; }
+    p.items = p.items || [];
+    p.items.push({ L: L, W: W, qty: Q });
+    Store.save();
+    var sq = Math.round(L * W * Q / 10000 * 100) / 100;
+    toast(Jalali.faFloat(sq, 2) + ' متر مربع به پالت «' + p.code + '» اضافه شد.', 'ok');
+    renderPallets();
+  }
+  function delPalItem(id, idx) {
+    var p = Store.byId('pallets', id); if (!p || !p.items || !p.items[idx]) return;
+    p.items.splice(idx, 1);
+    Store.save();
+    renderPallets();
+  }
+  function delPal(id) {
+    var p = Store.byId('pallets', id); if (!p) return;
+    confirmBox('حذف پالت', 'پالت «' + p.code + '» با ' + Jalali.faNum((p.items || []).length) + ' قلم سنگ حذف شود؟').then(function (ok) {
+      if (ok) { Store.remove('pallets', id); toast('پالت حذف شد.', 'ok'); renderPallets(); }
+    });
+  }
+
   /* ================= یادآوری‌ها ================= */
   function renderReminders() {
     var D = Store.get();
@@ -740,6 +951,8 @@ var App = (function () {
     var items = [
       { id: 'production', ico: 'gauge', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش آنالیز تولید', d: 'جدول رکوردهای تولید با فیلتر تاریخ/دستگاه/نوع سنگ به‌همراه جمع تن و متراژ — ابعاد A4' },
       { id: 'byDevice', ico: 'cpu', c: 'var(--green-soft);color:var(--green)', t: 'تولید به تفکیک دستگاه', d: 'خلاصه تولید هر دستگاه: تعداد رکورد، وزن کوپ و متراژ کل' },
+      { id: 'coups', ico: 'archive', c: 'var(--purple-soft);color:var(--purple)', t: 'گزارش انبار کوپ', d: 'کوپ‌های ورودی با ابعاد، وزن، متراژ تخمینی قابل تولید و وضعیت برش' },
+      { id: 'pallets', ico: 'layers', c: 'var(--orange-soft);color:#f5a623', t: 'گزارش فرآوری (پالت‌ها)', d: 'متراژ خروجی هر پالت آهنی به‌همراه ریز ابعاد و تعداد سنگ‌ها بر حسب متر مربع' },
       { id: 'stock', ico: 'box', c: 'var(--purple-soft);color:var(--purple)', t: 'گزارش موجودی انبار', d: 'موجودی همه کالاها با ورود/خروج، حد هشدار و وضعیت' },
       { id: 'txns', ico: 'db', c: 'var(--orange-soft);color:#c07a00', t: 'گزارش تراکنش‌های انبار', d: 'فهرست کامل ورود و خروج کالاها با مرجع و توضیح' },
       { id: 'reminders', ico: 'bell', c: 'var(--red-soft);color:var(--red)', t: 'گزارش یادآوری‌ها', d: 'یادآوری‌ها مرتب بر اساس تاریخ شمسی با وضعیت و اهمیت' },
@@ -768,6 +981,8 @@ var App = (function () {
     if (id === 'production') {
       Reports.productionReport({ range: ui.repRange, device: ui.repFDevice, stone: ui.repFStone, rows: null });
     } else if (id === 'byDevice') Reports.byDeviceReport({ range: ui.repRange, device: ui.repFDevice, stone: ui.repFStone });
+    else if (id === 'coups') Reports.coupsReport();
+    else if (id === 'pallets') Reports.palletsReport({ range: ui.repRange });
     else if (id === 'stock') Reports.stockReport();
     else if (id === 'txns') Reports.txnsReport({ rows: null, range: ui.repRange, type: 'all', item: 'all' });
     else if (id === 'reminders') Reports.remindersReport();
@@ -779,7 +994,8 @@ var App = (function () {
   function renderBackup() {
     var D = Store.get();
     $('#bkInfo').textContent = 'آخرین پشتیبان‌گیری: ' + (D.settings.lastBackup ? Jalali.fmt(D.settings.lastBackup) + ' — ' : 'هنوز انجام نشده — ') +
-      Jalali.faNum(D.production.length) + ' رکورد تولید، ' + Jalali.faNum(D.txns.length) + ' تراکنش انبار، ' + Jalali.faNum(D.reminders.length) + ' یادآوری';
+      Jalali.faNum(D.production.length) + ' رکورد تولید، ' + Jalali.faNum(D.coups.length) + ' کوپ، ' + Jalali.faNum(D.pallets.length) + ' پالت فرآوری، ' +
+      Jalali.faNum(D.txns.length) + ' تراکنش انبار، ' + Jalali.faNum(D.reminders.length) + ' یادآوری';
   }
   function bindBackup() {
     $('#bkDownload').addEventListener('click', Reports.downloadBackup);
@@ -917,6 +1133,8 @@ var App = (function () {
         editWh: function () { editWh(id); }, delWh: function () { delWh(id); },
         editRem: function () { editRem(id); }, delRem: function () { delRem(id); },
         editStone: function () { editStone(id); }, delStone: function () { delStone(id); },
+        cutCoup: function () { cutCoup(id); }, editCoup: function () { editCoup(id); }, delCoup: function () { delCoup(id); },
+        addPalItem: function () { addPalItem(id); }, delPalItem: function () { delPalItem(id, parseInt(btn.getAttribute('data-idx'), 10)); }, delPal: function () { delPal(id); },
         repGen: function () { genReport(btn.getAttribute('data-rep')); }
       };
       if (map[act]) map[act]();
@@ -931,7 +1149,7 @@ var App = (function () {
     var renderers = {
       dashboard: renderDashboard, production: renderProduction, devices: renderDevices,
       warehouse: renderWarehouse, reminders: renderReminders, reports: renderReportsPage,
-      backup: renderBackup, settings: renderSettings
+      backup: renderBackup, settings: renderSettings, coups: renderCoups, pallets: renderPallets
     };
     if (renderers[ui.page]) renderers[ui.page]();
   }
@@ -941,6 +1159,8 @@ var App = (function () {
     renderDashboard();
     renderProduction();
     renderDevices();
+    renderCoups();
+    renderPallets();
     renderWarehouse();
     renderReminders();
     renderReportsPage();
@@ -957,6 +1177,8 @@ var App = (function () {
     bindGlobal();
     bindProduction();
     bindDevices();
+    bindCoups();
+    bindPallets();
     bindWarehouse();
     bindReminders();
     bindReports();

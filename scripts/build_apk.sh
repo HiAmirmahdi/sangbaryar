@@ -25,7 +25,7 @@ echo "== 2) کامپایل منابع (aapt2) =="
   -R "$BUILD/res.zip" \
   --auto-add-overlay \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0
+  --version-code 2 --version-name 1.1
 
 echo "== 3) کامپایل جاوا (ecj) =="
 java -jar "$ECJ" -8 -nowarn \
@@ -54,8 +54,8 @@ if [ ! -f "$KS" ]; then
     -dname "CN=Sangbaryar, OU=Factory, O=Sangbaryar, L=Tehran, C=IR"
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:sangbaryar2026 --key-pass pass:sangbaryar2026 \
-  --out "$OUT/Sangbaryar-1.0.0.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" verify --print-certs "$OUT/Sangbaryar-1.0.0.apk" | head -5
+  --out "$OUT/Sangbaryar-1.1.0.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" verify --print-certs "$OUT/Sangbaryar-1.1.0.apk" | head -5
 
 echo "== OK =="
-ls -la "$OUT/Sangbaryar-1.0.0.apk"
+ls -la "$OUT/Sangbaryar-1.1.0.apk"
