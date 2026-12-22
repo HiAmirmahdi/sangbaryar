@@ -28,6 +28,13 @@ function createWindow() {
 
   // ذخیره مستقیم فایل (PDF گزارش‌ها و پشتیبان) با دیالوگ Save — مسیر مطمئن در ویندوز
   ipcMain.handle('save-file', async (e, name, b64) => {
+    // حالت تست خودکار (بدون دیالوگ) برای اعتبارسنجی E2E
+    const autoDir = process.env.SANGBARYAR_AUTOSAVE_DIR;
+    if (autoDir) {
+      const p2 = path.join(autoDir, name);
+      fs.writeFileSync(p2, Buffer.from(b64 || '', 'base64'));
+      return p2;
+    }
     const w = BrowserWindow.fromWebContents(e.sender);
     const isPdf = /\.pdf$/i.test(name || '');
     const r = await dialog.showSaveDialog(w, {
