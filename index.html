@@ -34,7 +34,7 @@
     </nav>
 
     <div class="sidebar-foot">
-      <span class="ver-chip">نسخه ۱.۴.۰</span>
+      <span class="ver-chip">نسخه ۱.۵.۰</span>
     </div>
   </aside>
 
@@ -169,8 +169,9 @@
         <div class="sum-strip" id="palSum" style="margin:0 0 16px"></div>
 
         <div class="card">
-          <div class="card-head"><h3>ثبت پالت جدید</h3></div>
+          <div class="card-head"><h3 id="palFormTitle">ثبت پالت جدید</h3></div>
           <form id="palForm" class="form-grid">
+            <input type="hidden" name="id">
             <label class="fg"><span>کد پالت</span><input type="text" name="code" placeholder="خودکار — مثلاً P-101"></label>
             <label class="fg"><span>تاریخ</span><div class="date-row">
               <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
@@ -179,6 +180,7 @@
             <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری — مثلاً محل پالت در سالن"></label>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="palSubmit">ثبت پالت</button>
+              <button type="button" class="btn btn-light hidden" id="palCancel">انصراف</button>
             </div>
           </form>
         </div>
@@ -243,6 +245,13 @@
 
         <div class="tab-body" data-tabbody="stock">
           <div class="card">
+            <div class="card-head"><h3>موجودی کالاها</h3></div>
+            <div class="filters">
+              <select id="stockFCat"></select>
+              <select id="stockFSt"><option value="all">همه وضعیت‌ها</option><option>مناسب</option><option>مرز هشدار</option><option>کمبود — سفارش داده شود</option><option>خالی</option></select>
+              <input type="number" id="stockQMin" min="0" step="0.01" placeholder="موجودی از">
+              <input type="number" id="stockQMax" min="0" step="0.01" placeholder="موجودی تا">
+            </div>
             <div class="table-wrap">
               <table class="tbl" id="stockTable">
                 <thead><tr><th>کالا</th><th>عنوان</th><th>انبار</th><th>واحد</th><th>جمع ورود</th><th>جمع خروج</th><th>موجودی</th><th>حد هشدار</th><th>وضعیت</th></tr></thead>
@@ -310,6 +319,8 @@
               </div>
               <select id="txnFType"><option value="all">همه تراکنش‌ها</option><option value="in">ورود</option><option value="out">خروج</option></select>
               <select id="txnFItem"></select>
+              <input type="number" id="txnQMin" min="0" step="0.01" placeholder="مقدار از">
+              <input type="number" id="txnQMax" min="0" step="0.01" placeholder="مقدار تا">
             </div>
             <div class="table-wrap">
               <table class="tbl" id="txnTable">
@@ -515,7 +526,7 @@
         </div>
         <div class="card">
           <div class="card-head"><h3>درباره برنامه</h3></div>
-          <p class="muted-sm pad-x">JS Analyze نسخه ۱.۴.۰ — سامانه آنالیز تولید، انبار کوپ، وضعیت پالت‌ها، تعمیرات و نگهداری دستگاه‌ها، انبارداری و یادآوری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
+          <p class="muted-sm pad-x">JS Analyze نسخه ۱.۵.۰ — سامانه آنالیز تولید، انبار کوپ، وضعیت پالت‌ها، تعمیرات و نگهداری دستگاه‌ها، انبارداری و یادآوری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
         </div>
       </section>
 

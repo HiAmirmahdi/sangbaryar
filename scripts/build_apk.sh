@@ -25,7 +25,7 @@ echo "== 2) کامپایل منابع (aapt2) =="
   -R "$BUILD/res.zip" \
   --auto-add-overlay \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 5 --version-name 1.4
+  --version-code 6 --version-name 1.5
 
 echo "== 3) کامپایل جاوا (ecj) =="
 java -jar "$ECJ" -8 -nowarn \
@@ -54,8 +54,8 @@ if [ ! -f "$KS" ]; then
     -dname "CN=Sangbaryar, OU=Factory, O=Sangbaryar, L=Tehran, C=IR"
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:sangbaryar2026 --key-pass pass:sangbaryar2026 \
-  --out "$OUT/JS-Analyze-1.4.0.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" verify --print-certs "$OUT/JS-Analyze-1.4.0.apk" | head -5
+  --out "$OUT/JS-Analyze-1.5.0.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" verify --print-certs "$OUT/JS-Analyze-1.5.0.apk" | head -5
 
 echo "== OK =="
-ls -la "$OUT/JS-Analyze-1.4.0.apk"
+ls -la "$OUT/JS-Analyze-1.5.0.apk"

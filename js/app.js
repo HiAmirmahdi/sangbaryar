@@ -114,6 +114,8 @@ var App = (function () {
     repRange: 'all', repFStone: 'all',
     coupFilter: 'all', coupFStone: 'all',
     itemFCat: 'all',
+    stockFCat: 'all', stockFSt: 'all',
+    txnQMin: '', txnQMax: '',
     charts: {}
   };
 
@@ -482,9 +484,13 @@ var App = (function () {
     var q = ui.search.trim();
     var g = $('#devGrid');
     g.innerHTML = D.devices.length ? D.devices.map(function (d) {
-      if (q && (d.name + ' ' + (d.model || '') + ' ' + (d.note || '')).indexOf(q) < 0) return '';
-      var sc = d.status === 'فعال' ? 'st-ok' : d.status === 'توقف' ? 'st-mid' : 'st-danger';
       var ms = D.maints.filter(function (x) { return x.deviceId === d.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      if (q) {
+        var devHit = (d.name + ' ' + (d.model || '') + ' ' + (d.note || '')).indexOf(q) >= 0;
+        var maintHit = ms.some(function (x) { return ((x.type || '') + ' ' + (x.desc || '') + ' ' + (x.person || '')).indexOf(q) >= 0; });
+        if (!devHit && !maintHit) return '';
+      }
+      var sc = d.status === 'فعال' ? 'st-ok' : d.status === 'توقف' ? 'st-mid' : 'st-danger';
       var nRep = ms.filter(function (x) { return x.type === 'تعمیرات'; }).length;
       var nMaint = ms.length - nRep;
       var items = ms.length ? ms.map(function (x) {
@@ -591,6 +597,9 @@ var App = (function () {
     fillSelect($('#itemFCat'), uniq.map(function (c) { return { id: c, name: c }; }), 'all', 'همه عناوین', ui.itemFCat);
 
     // موجودی
+    var stCat = $('#stockFCat'), stSt = $('#stockFSt');
+    fillSelect(stCat, uniq.map(function (c) { return { id: c, name: c }; }), 'all', 'همه عناوین', ui.stockFCat);
+    var qMin = parseFloat(ui.stockQMin), qMax = parseFloat(ui.stockQMax), hasMin = !isNaN(qMin), hasMax = !isNaN(qMax);
     var tb = $('#stockTable tbody');
     tb.innerHTML = D.items.length ? D.items.map(function (it) {
       var s = Store.stockOf(it.id), min = Number(it.minQty) || 0;
@@ -599,6 +608,10 @@ var App = (function () {
       else if (min > 0 && s.balance === min) { st = 'مرز هشدار'; cls = 'st-warn'; }
       else if (s.balance <= 0) { st = 'خالی'; cls = 'st-mid'; }
       else { st = 'مناسب'; cls = 'st-ok'; }
+      if (ui.stockFCat !== 'all' && (it.cat || '').trim() !== ui.stockFCat) return '';
+      if (ui.stockFSt !== 'all' && st !== ui.stockFSt) return '';
+      if (hasMin && s.balance < qMin) return '';
+      if (hasMax && s.balance > qMax) return '';
       var q = ui.search.trim();
       if (q && (it.name + ' ' + (it.cat || '') + ' ' + Store.whName(it.warehouseId)).indexOf(q) < 0) return '';
       return '<tr><td><b>' + esc(it.name) + '</b></td><td>' + esc(it.cat || '—') + '</td><td>' + esc(Store.whName(it.warehouseId)) + '</td><td>' + esc(it.unit) + '</td><td class="num">' + Jalali.faFloat(s.in, 1) + '</td><td class="num">' + Jalali.faFloat(s.out, 1) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(s.balance, 1) + '</td><td>' + (min ? Jalali.faFloat(min, 0) : '—') + '</td><td><span class="status-pill ' + cls + '">' + st + '</span></td></tr>';
@@ -623,6 +636,9 @@ var App = (function () {
       if (t.date < rk[0] || t.date > rk[1]) return false;
       if (ui.txnFType !== 'all' && t.type !== ui.txnFType) return false;
       if (ui.txnFItem !== 'all' && t.itemId !== ui.txnFItem) return false;
+      var tMin = parseFloat(ui.txnQMin), tMax = parseFloat(ui.txnQMax);
+      if (!isNaN(tMin) && t.qty < tMin) return false;
+      if (!isNaN(tMax) && t.qty > tMax) return false;
       if (ui.search.trim() && (Store.itemName(t.itemId) + ' ' + (t.ref || '') + ' ' + (t.note || '')).indexOf(ui.search.trim()) < 0) return false;
       return true;
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
@@ -684,6 +700,12 @@ var App = (function () {
     $('#txnFType').addEventListener('change', function () { ui.txnFType = this.value; renderWarehouse(); });
     $('#txnFItem').addEventListener('change', function () { ui.txnFItem = this.value; renderWarehouse(); });
     $('#itemFCat').addEventListener('change', function () { ui.itemFCat = this.value; renderWarehouse(); });
+    $('#stockFCat').addEventListener('change', function () { ui.stockFCat = this.value; renderWarehouse(); });
+    $('#stockFSt').addEventListener('change', function () { ui.stockFSt = this.value; renderWarehouse(); });
+    $('#stockQMin').addEventListener('input', function () { ui.stockQMin = this.value; renderWarehouse(); });
+    $('#stockQMax').addEventListener('input', function () { ui.stockQMax = this.value; renderWarehouse(); });
+    $('#txnQMin').addEventListener('input', function () { ui.txnQMin = this.value; renderWarehouse(); });
+    $('#txnQMax').addEventListener('input', function () { ui.txnQMax = this.value; renderWarehouse(); });
 
     // انبار
     var whForm = $('#whForm');
@@ -879,7 +901,8 @@ var App = (function () {
       }).join('') || '<p class="muted-sm">هنوز سنگی روی این پالت ثبت نشده است.</p>';
       return '<div class="pal-card">' +
         '<div class="pal-head"><span class="pal-code">' + esc(p.code) + '</span><span class="pal-meta">' + Jalali.fmt(p.date) + ' — ' + esc(Store.stoneName(p.stoneTypeId)) + (p.note ? '<br>' + esc(p.note) : '') + '</span>' +
-        '<button class="row-btn del" data-act="delPal" data-id="' + p.id + '" title="حذف پالت" style="margin-inline-start:auto">' + ICONS.trash + '</button></div>' +
+        '<span style="margin-inline-start:auto;display:flex"><button class="row-btn edit" data-act="editPal" data-id="' + p.id + '" title="ویرایش پالت">' + ICONS.pencil + '</button>' +
+        '<button class="row-btn del" data-act="delPal" data-id="' + p.id + '" title="حذف پالت">' + ICONS.trash + '</button></span></div>' +
         '<div class="pal-items">' + rowsHtml + '</div>' +
         '<div class="pal-form">' +
         '<label class="fg"><span>طول</span><input type="number" id="piL-' + p.id + '" min="0" step="0.1" placeholder="60"></label>' +
@@ -902,12 +925,34 @@ var App = (function () {
         code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value, note: form.note.value.trim(), items: []
       };
       if (!obj.code) obj.code = 'P-' + (Store.get().pallets.length + 101);
-      Store.add('pallets', obj);
-      toast('پالت «' + obj.code + '» ثبت شد؛ حالا سنگ‌ها را اضافه کنید.', 'ok');
-      form.reset(); writeDate(form);
+      if (form.id.value) {
+        obj.items = (Store.byId('pallets', form.id.value) || {}).items || [];
+        Store.update('pallets', form.id.value, obj);
+        toast('پالت «' + obj.code + '» ویرایش شد.', 'ok');
+      } else {
+        Store.add('pallets', obj);
+        toast('پالت «' + obj.code + '» ثبت شد؛ حالا سنگ‌ها را اضافه کنید.', 'ok');
+      }
+      resetPalForm();
       renderPallets();
     });
+    $('#palCancel').addEventListener('click', resetPalForm);
     $('#palPdfBtn').addEventListener('click', function () { Reports.palletsReport({ range: 'all' }); });
+  }
+
+  function resetPalForm() {
+    var f = $('#palForm');
+    f.reset(); f.id.value = ''; writeDate(f);
+    $('#palFormTitle').textContent = 'ثبت پالت جدید'; $('#palSubmit').textContent = 'ثبت پالت'; $('#palCancel').classList.add('hidden');
+  }
+
+  function editPal(id) {
+    var p = Store.byId('pallets', id); if (!p) return;
+    var f = $('#palForm');
+    f.id.value = p.id; f.code.value = p.code || ''; writeDate(f, p.date); f.stoneTypeId.value = p.stoneTypeId; f.note.value = p.note || '';
+    $('#palFormTitle').textContent = 'ویرایش پالت «' + (p.code || '') + '»'; $('#palSubmit').textContent = 'ذخیره تغییرات'; $('#palCancel').classList.remove('hidden');
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    f.code.focus();
   }
 
   function addPalItem(id) {
@@ -1032,9 +1077,11 @@ var App = (function () {
       { id: 'devices', ico: 'settings', c: 'var(--primary-soft);color:var(--primary)', t: 'گزارش دستگاه‌ها', d: 'مشخصات، وضعیت و تعداد رخدادهای تعمیرات/نگهداری هر دستگاه' },
       { id: 'overview', ico: 'file', c: 'var(--green-soft);color:var(--green)', t: 'گزارش کلی مدیریتی', d: 'خلاصه کامل: KPIها، تولید ماهانه، سهم سنگ‌ها، انبار، دستگاه‌ها و یادآوری‌ها' }
     ];
+    var q = ui.search.trim();
+    if (q) items = items.filter(function (x) { return (x.t + ' ' + x.d).indexOf(q) >= 0; });
     $('#repGrid').innerHTML = items.map(function (x) {
       return '<div class="rep-card"><div class="rep-ico" style="background:' + x.c + '"><span data-ico="' + x.ico + '"></span></div><h3>' + x.t + '</h3><p>' + x.d + '</p><button class="btn btn-primary" data-act="repGen" data-rep="' + x.id + '"><span data-ico="download"></span> دریافت PDF</button></div>';
-    }).join('');
+    }).join('') || '<p class="muted-sm" style="grid-column:1/-1">گزارشی با این عبارت یافت نشد.</p>';
     $('#repGrid').querySelectorAll('[data-ico]').forEach(function (el) { var n = el.getAttribute('data-ico'); if (ICONS[n]) el.innerHTML = ICONS[n]; });
   }
 
@@ -1214,7 +1261,7 @@ var App = (function () {
         editRem: function () { editRem(id); }, delRem: function () { delRem(id); },
         editStone: function () { editStone(id); }, delStone: function () { delStone(id); },
         cutCoup: function () { cutCoup(id); }, editCoup: function () { editCoup(id); }, delCoup: function () { delCoup(id); },
-        addPalItem: function () { addPalItem(id); }, delPalItem: function () { delPalItem(id, parseInt(btn.getAttribute('data-idx'), 10)); }, delPal: function () { delPal(id); },
+        addPalItem: function () { addPalItem(id); }, delPalItem: function () { delPalItem(id, parseInt(btn.getAttribute('data-idx'), 10)); }, editPal: function () { editPal(id); }, delPal: function () { delPal(id); },
         editMaint: function () { editMaint(id); }, delMaint: function () { delMaint(id); },
         repGen: function () { genReport(btn.getAttribute('data-rep')); }
       };

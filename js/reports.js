@@ -146,11 +146,118 @@ var Reports = (function () {
       else el.insertAdjacentHTML('beforeend', '<p style="color:#8a97ab;font-size:13px">موردی برای نمایش در این بازه ثبت نشده است.</p>');
       pages.push(el);
     });
-    pages.forEach(function (el, i) { finishPage(el, i + 1, pages.length); });
     return pages;
   }
 
+  /* ---------- نمودار خطی روزانه ---------- */
+  function shortDate(k) {
+    var p = (k || '').split('-');
+    if (p.length < 3) return k || '';
+    return Jalali.faNum(('0' + p[1]).slice(-2) + '/' + ('0' + p[2]).slice(-2));
+  }
+  function dailySeries(rows, dateKey, valFn) {
+    var byDate = {};
+    rows.forEach(function (r) {
+      var k = r[dateKey]; if (!k) return;
+      byDate[k] = (byDate[k] || 0) + (Number(valFn(r)) || 0);
+    });
+    return Object.keys(byDate).sort().map(function (k) {
+      return { key: k, label: shortDate(k), value: Math.round(byDate[k] * 1000) / 1000 };
+    });
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+    var d = v / p, m = d <= 1 ? 1 : d <= 2 ? 2 : d <= 2.5 ? 2.5 : d <= 5 ? 5 : 10;
+    return m * p;
+  }
+  function drawLineChart(cv, series) {
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    var S = W / 1560; // ضریب مقیاس برای سازگاری با هر عرض بوم
+    var L = 130 * S, R = 55 * S, T = 100 * S, B = 105 * S, pw = W - L - R, ph = H - T - B;
+    var FONT = '"Vazirmatn","Segoe UI",Tahoma,Arial,sans-serif';
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    // راهنما (RTL از راست)
+    var lx = W - R;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    series.forEach(function (s) {
+      ctx.font = '600 ' + Math.round(27 * S) + 'px ' + FONT;
+      ctx.fillStyle = s.color; ctx.fillRect(lx - 28 * S, 30 * S, 28 * S, 28 * S);
+      ctx.fillStyle = '#2b3446';
+      ctx.fillText(s.label, lx - 40 * S, 45 * S);
+      lx -= 40 * S + ctx.measureText(s.label).width + 36 * S;
+    });
+    var all = [];
+    series.forEach(function (s) { s.points.forEach(function (p) { all.push(p.value); }); });
+    var ymax = niceMax(Math.max.apply(null, all.length ? all : [0]) * 1.12);
+    // شبکه و محور عمودی
+    ctx.font = '500 ' + Math.round(24 * S) + 'px ' + FONT; ctx.textAlign = 'left';
+    for (var i = 0; i <= 4; i++) {
+      var y = T + ph * i / 4, v = ymax * (1 - i / 4);
+      ctx.strokeStyle = i === 4 ? '#c9d2e0' : '#e8edf4';
+      ctx.lineWidth = Math.max(1, 1.4 * S);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.fillStyle = '#8a97ab';
+      ctx.fillText(Jalali.faFloat(Math.round(v * 100) / 100, 2), 10 * S, y - 2 * S);
+    }
+    var n = series[0].points.length;
+    var step = Math.max(1, Math.ceil(n / 12));
+    ctx.textAlign = 'center';
+    for (var j = 0; j < n; j++) {
+      if (j % step !== 0 && j !== n - 1) continue;
+      var x = n > 1 ? L + pw * j / (n - 1) : L + pw / 2;
+      ctx.fillStyle = '#8a97ab';
+      ctx.fillText(series[0].points[j].label, x, H - B + 46 * S);
+    }
+    // سری‌ها (قدیم به جدید، چپ به راست)
+    series.forEach(function (s) {
+      var pts = s.points;
+      if (!pts.length) return;
+      var xy = function (i) {
+        var px = n > 1 ? L + pw * i / (n - 1) : L + pw / 2;
+        var py = T + ph * (1 - Math.max(0, Math.min(1, pts[i].value / ymax)));
+        return [px, py];
+      };
+      ctx.beginPath();
+      for (var i2 = 0; i2 < pts.length; i2++) {
+        var c = xy(i2);
+        if (i2 === 0) ctx.moveTo(c[0], c[1]); else ctx.lineTo(c[0], c[1]);
+      }
+      ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1.5, 3.5 * S); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.stroke();
+      var e = xy(pts.length - 1), s0 = xy(0);
+      ctx.lineTo(e[0], T + ph); ctx.lineTo(s0[0], T + ph); ctx.closePath();
+      ctx.fillStyle = s.color + '1a'; ctx.fill();
+      var r = (n > 60 ? 2.5 : 4) * S;
+      for (var i3 = 0; i3 < pts.length; i3++) {
+        var c3 = xy(i3);
+        ctx.beginPath(); ctx.arc(c3[0], c3[1], r, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1, 2.5 * S); ctx.stroke();
+      }
+    });
+  }
+  function chartPageEl(opts) {
+    var el = pageShell({ title: opts.title, rangeText: opts.rangeText || '', filters: '' });
+    if (opts.chips && opts.chips.length) {
+      var chips = document.createElement('div');
+      chips.className = 'pdf-chips';
+      chips.innerHTML = opts.chips.map(function (c) { return '<span class="pdf-chip">' + c + '</span>'; }).join('');
+      el.appendChild(chips);
+    }
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'margin-top:16px';
+    // بوم دقیقاً به اندازه محتوای صفحه PDF (794 − 2×38) تا html2canvas آن را بدون مقیاس بکشد
+    var cv = document.createElement('canvas');
+    cv.width = 718; cv.height = 420;
+    drawLineChart(cv, opts.series);
+    wrap.appendChild(cv);
+    el.appendChild(wrap);
+    return el;
+  }
+
   async function pagesToPDF(pages, filename) {
+    pages.forEach(function (el, i) { finishPage(el, i + 1, pages.length); });
     var m = mount();
     m.innerHTML = '';
     pages.forEach(function (p) { m.appendChild(p); });
@@ -408,7 +515,6 @@ var Reports = (function () {
       }), null
     ));
     pages.push(p2);
-    pages.forEach(function (el, i) { finishPage(el, i + 1, pages.length); });
     return pagesToPDF(pages, 'گزارش-کلی-مدیریتی-' + Jalali.todayKey() + '.pdf');
   }
 
@@ -441,6 +547,15 @@ var Reports = (function () {
       cols: cols, rows: rows,
       totRow: { code: 'جمع کل', date: '', st: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 3), status: '', cut: '' }
     });
+    // نمودار خطی روند روزانه (وزن ورودی بر اساس تاریخ)
+    var coupChart = dailySeries(rows, 'date', function (r) { return r.tons; });
+    if (coupChart.length) {
+      pages.push(chartPageEl({
+        title: 'نمودار روند روزانه ورودی انبار کوپ',
+        chips: ['محور افقی: تاریخ ورود (قدیم به جدید)', 'محور عمودی: وزن ورودی روزانه (تن)'],
+        series: [{ label: 'وزن ورودی روزانه (تن)', color: '#e0a800', points: coupChart }]
+      }));
+    }
     return pagesToPDF(pages, 'گزارش-انبار-کوپ-' + Jalali.todayKey() + '.pdf');
   }
 
@@ -503,6 +618,15 @@ var Reports = (function () {
         ],
         rows: items,
         totRow: { code: 'جمع', dims: '', qty: Jalali.faNum(tN), sqm: Jalali.faFloat(tSqm, 2) }
+      }));
+    }
+    // نمودار خطی روند روزانه (متراژ فرآوری بر اساس تاریخ)
+    var palChart = dailySeries(rows, 'date', function (r) { return r.sqm; });
+    if (palChart.length) {
+      pages.push(chartPageEl({
+        title: 'نمودار روند روزانه وضعیت پالت‌ها',
+        chips: ['محور افقی: تاریخ (قدیم به جدید)', 'محور عمودی: متراژ فرآوری روزانه (م²)'],
+        series: [{ label: 'متراژ روزانه (م²)', color: '#7c5cff', points: palChart }]
       }));
     }
     return pagesToPDF(pages, 'گزارش-وضعیت-پالت‌ها-' + Jalali.todayKey() + '.pdf');
