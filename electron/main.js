@@ -1,4 +1,4 @@
-/* ===== سنگبریار — Electron main ===== */
+/* ===== JS Analyze — Electron main ===== */
 const { app, BrowserWindow, Menu, dialog, session, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -14,7 +14,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#0b0c0e',
-    title: 'سنگبریار | مدیریت کارخانه سنگبری',
+    title: 'JS Analyze | آنالیز تولید و انبار',
     icon: path.join(__dirname, '..', 'icons', 'icon.ico'),
     webPreferences: {
       contextIsolation: true,

@@ -1,4 +1,4 @@
-/* ===== سنگبریار — گزارش‌های PDF (A4) و پشتیبان‌گیری ===== */
+/* ===== JS Analyze — گزارش‌های PDF (A4) و پشتیبان‌گیری ===== */
 var Reports = (function () {
   'use strict';
 
@@ -11,7 +11,7 @@ var Reports = (function () {
       'padding:34px 38px;font-family:Vazirmatn,Tahoma,sans-serif;color:#1e2a3b;margin-bottom:10px}',
       '.pdf-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #FFC500;padding-bottom:12px;margin-bottom:16px}',
       '.pdf-brand{display:flex;align-items:center;gap:10px}',
-      '.pdf-logo{width:44px;height:44px;border-radius:12px;background:#141414;color:#FFC500;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}',
+      '.pdf-logo{width:44px;height:44px;border-radius:12px;background:#141414;color:#FFC500;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;letter-spacing:-.5px;direction:ltr}',
       '.pdf-co{font-size:16px;font-weight:800}',
       '.pdf-sub{font-size:11px;color:#6b7a90}',
       '.pdf-meta{text-align:left;font-size:11.5px;color:#4a5a72;line-height:2}',
@@ -94,7 +94,7 @@ var Reports = (function () {
     el.className = 'pdf-page';
     el.innerHTML =
       '<div class="pdf-head">' +
-      '<div class="pdf-brand"><div class="pdf-logo">س</div><div><div class="pdf-co">' + esc(Store.get().settings.company || 'کارخانه سنگبری') + '</div><div class="pdf-sub">سامانه سنگبریار — مدیریت تولید و انبار</div></div></div>' +
+      '<div class="pdf-brand"><div class="pdf-logo">JS</div><div><div class="pdf-co">' + esc(Store.get().settings.company || 'کارخانه سنگبری') + '</div><div class="pdf-sub">JS Analyze — سامانه آنالیز تولید و انبار</div></div></div>' +
       '<div class="pdf-meta">تاریخ گزارش: ' + todayStr() + (opts.rangeText ? '<br>بازه گزارش: ' + opts.rangeText : '') + '</div>' +
       '</div>' +
       '<div><div class="pdf-title">' + opts.title + '</div>' + (opts.filters ? '<div class="pdf-filters">' + opts.filters + '</div>' : '') + '</div>';
@@ -104,7 +104,7 @@ var Reports = (function () {
   function finishPage(el, idx, total) {
     var f = document.createElement('div');
     f.className = 'pdf-foot';
-    f.innerHTML = '<span>صفحه ' + Jalali.faNum(idx) + ' از ' + Jalali.faNum(total) + '</span><span>تهیه‌شده توسط سنگبریار</span>';
+    f.innerHTML = '<span>صفحه ' + Jalali.faNum(idx) + ' از ' + Jalali.faNum(total) + '</span><span>تهیه‌شده توسط JS Analyze</span>';
     el.appendChild(f);
   }
 
@@ -362,7 +362,7 @@ var Reports = (function () {
       ['متراژ تولید بازه', Jalali.faFloat(tSqm, 1) + ' م²'],
       ['تعداد رکورد تولید', Jalali.faNum(rows.length)],
       ['خروجی فرآوری (کل پالت‌ها)', Jalali.faFloat(palSqm, 1) + ' م²'],
-      ['وزن کوپ در انبار', Jalali.faFloat(coupTons, 1) + ' تن'],
+      ['وزن کوپ در انبار', Jalali.faFloat(coupTons, 3) + ' تن'],
       ['یادآوری فوری', Jalali.faNum(urgent)],
       ['کالای زیر حد هشدار', Jalali.faNum(low.length)]
     ];
@@ -416,7 +416,6 @@ var Reports = (function () {
     var rows = Store.get().coups.map(function (c) {
       return {
         code: c.code, date: c.date, st: Store.stoneName(c.stoneTypeId),
-        dims: Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H),
         tons: c.tons,
         status: c.status, cut: c.cutDate ? Jalali.fmt(c.cutDate) : '—'
       };
@@ -427,8 +426,7 @@ var Reports = (function () {
       { label: 'کد کوپ', key: 'code', fmt: function (r) { return '<b>' + esc(r.code) + '</b>'; } },
       { label: 'تاریخ ورود', key: 'date', fmt: function (r) { return Jalali.fmt(r.date); } },
       { label: 'نوع سنگ', key: 'st', fmt: function (r) { return esc(r.st); } },
-      { label: 'ابعاد (cm)', key: 'dims', fmt: function (r) { return r.dims; } },
-      { label: 'وزن (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 1); } },
+      { label: 'وزن (تن)', key: 'tons', fmt: function (r) { return Jalali.faFloat(r.tons, 3); } },
       { label: 'وضعیت', key: 'status', fmt: function (r) { return esc(r.status) + (r.cut !== '—' ? ' — ' + r.cut : ''); } }
     ];
     var pages = buildTablePages({
@@ -437,10 +435,10 @@ var Reports = (function () {
       chips: [
         'تعداد کل کوپ: ' + Jalali.faNum(rows.length),
         'در انبار: ' + Jalali.faNum(inS.length),
-        'وزن در انبار: ' + Jalali.faFloat(wIn, 1) + ' تن'
+        'وزن در انبار: ' + Jalali.faFloat(wIn, 3) + ' تن'
       ],
       cols: cols, rows: rows,
-      totRow: { code: 'جمع کل', date: '', st: '', dims: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 1), status: '', cut: '' }
+      totRow: { code: 'جمع کل', date: '', st: '', tons: Jalali.faFloat(rows.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0), 3), status: '', cut: '' }
     });
     return pagesToPDF(pages, 'گزارش-انبار-کوپ-' + Jalali.todayKey() + '.pdf');
   }

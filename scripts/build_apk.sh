@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ===== ساخت APK برنامه سنگبریار (بدون Gradle) =====
+# ===== ساخت APK برنامه JS Analyze (بدون Gradle) =====
 set -euo pipefail
 
 BASE=/home/z/my-project/app/android
@@ -15,7 +15,7 @@ mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/apk" "$OUT"
 echo "== 1) همگام‌سازی assets =="
 mkdir -p "$BUILD/assets"
 cp -r "$BASE/../index.html" "$BUILD/assets/"
-cp -r "$BASE/../css" "$BASE/../js" "$BASE/../vendor" "$BASE/../fonts" "$BUILD/assets/"
+cp -r "$BASE/../css" "$BASE/../js" "$BASE/../vendor" "$BASE/../fonts" "$BASE/../assets" "$BUILD/assets/"
 
 echo "== 2) کامپایل منابع (aapt2) =="
 "$BT/aapt2" compile --dir "$BASE/res" -o "$BUILD/res.zip"
@@ -25,7 +25,7 @@ echo "== 2) کامپایل منابع (aapt2) =="
   -R "$BUILD/res.zip" \
   --auto-add-overlay \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 3 --version-name 1.2
+  --version-code 4 --version-name 1.3
 
 echo "== 3) کامپایل جاوا (ecj) =="
 java -jar "$ECJ" -8 -nowarn \
@@ -54,8 +54,8 @@ if [ ! -f "$KS" ]; then
     -dname "CN=Sangbaryar, OU=Factory, O=Sangbaryar, L=Tehran, C=IR"
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:sangbaryar2026 --key-pass pass:sangbaryar2026 \
-  --out "$OUT/Sangbaryar-1.2.0.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" verify --print-certs "$OUT/Sangbaryar-1.2.0.apk" | head -5
+  --out "$OUT/JS-Analyze-1.3.0.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" verify --print-certs "$OUT/JS-Analyze-1.3.0.apk" | head -5
 
 echo "== OK =="
-ls -la "$OUT/Sangbaryar-1.2.0.apk"
+ls -la "$OUT/JS-Analyze-1.3.0.apk"

@@ -1,4 +1,4 @@
-/* ===== لایه داده (localStorage) ===== */
+/* ===== JS Analyze — ذخیره‌سازی داده‌ها (localStorage) ===== */
 var Store = (function () {
   var KEY = 'sangbaryar_v1';
 
@@ -108,14 +108,14 @@ var Store = (function () {
 
     // انبار کوپ (نمونه)
     var coupDefs = [
-      { code: 'ک-۱۰۰', days: -34, sti: 0, L: 190, W: 105, H: 145, tons: 10.9, st: 'بریده‌شده', cut: -8 },
-      { code: 'ک-۱۰۱', days: -25, sti: 0, L: 200, W: 115, H: 160, tons: 13.8, st: 'در انبار' },
-      { code: 'ک-۱۰۲', days: -14, sti: 0, L: 185, W: 110, H: 150, tons: 11.6, st: 'در انبار' },
-      { code: 'ک-۱۰۳', days: -6, sti: 1, L: 210, W: 125, H: 155, tons: 15.2, st: 'در انبار' }
+      { code: 'ک-۱۰۰', days: -34, sti: 0, tons: 10.912, st: 'بریده‌شده', cut: -8 },
+      { code: 'ک-۱۰۱', days: -25, sti: 0, tons: 13.837, st: 'در انبار' },
+      { code: 'ک-۱۰۲', days: -14, sti: 0, tons: 11.649, st: 'در انبار' },
+      { code: 'ک-۱۰۳', days: -6, sti: 1, tons: 15.203, st: 'در انبار' }
     ];
     coupDefs.forEach(function (c) {
       d.seq += 1;
-      d.coups.push({ id: 'r' + d.seq, code: c.code, date: shiftDays(nowKey, c.days), stoneTypeId: d.stoneTypes[c.sti].id, L: c.L, W: c.W, H: c.H, tons: c.tons, status: c.st, cutDate: c.cut ? shiftDays(nowKey, c.cut) : '', note: '' });
+      d.coups.push({ id: 'r' + d.seq, code: c.code, date: shiftDays(nowKey, c.days), stoneTypeId: d.stoneTypes[c.sti].id, tons: c.tons, status: c.st, cutDate: c.cut ? shiftDays(nowKey, c.cut) : '', note: '' });
     });
 
     // پالت‌های فرآوری (نمونه): [طول، عرض، تعداد] بر حسب سانتی‌متر

@@ -1,4 +1,4 @@
-/* ===== سنگبریار — منطق اصلی برنامه ===== */
+/* ===== JS Analyze — منطق اصلی برنامه ===== */
 var App = (function () {
   'use strict';
 
@@ -227,8 +227,8 @@ var App = (function () {
     $('#kpiGrid').innerHTML = [
       kpi('gauge', pastel.blue, 'متراژ تولید این ماه', Jalali.faFloat(cur.sqm, 1) + ' <small style="font-size:13px">م²</small>', d1, 'نسبت به ماه قبل'),
       kpi('layers', pastel.orange, 'فرآوری این ماه (پالت)', Jalali.faFloat(palM, 2) + ' <small style="font-size:13px">م²</small>', delta(palM, palPrevM), 'خروجی پالت‌های آهنی'),
-      kpi('archive', pastel.green, 'ورودی کوپ این ماه', Jalali.faFloat(coupT, 1) + ' <small style="font-size:13px">تن</small>', delta(coupT, coupPrevT), 'ثبت‌شده در انبار کوپ'),
-      kpi('archive', pastel.purple, 'انبار کوپ', Jalali.faNum(D.coups.filter(function (c) { return c.status === 'در انبار'; }).length) + ' <small style="font-size:13px">کوپ</small>', { cls: 'flat', txt: Jalali.faFloat(sum(D.coups.filter(function (c) { return c.status === 'در انبار'; }), function (c) { return c.tons; }), 1) + ' تن' }, 'آماده برش'),
+      kpi('archive', pastel.green, 'ورودی کوپ این ماه', Jalali.faFloat(coupT, 3) + ' <small style="font-size:13px">تن</small>', delta(coupT, coupPrevT), 'ثبت‌شده در انبار کوپ'),
+      kpi('archive', pastel.purple, 'انبار کوپ', Jalali.faNum(D.coups.filter(function (c) { return c.status === 'در انبار'; }).length) + ' <small style="font-size:13px">کوپ</small>', { cls: 'flat', txt: Jalali.faFloat(sum(D.coups.filter(function (c) { return c.status === 'در انبار'; }), function (c) { return c.tons; }), 3) + ' تن' }, 'آماده برش'),
       kpi('bell', pastel.orange, 'یادآوری‌های فوری', Jalali.faNum(urgent), { cls: 'flat', txt: 'گذشته و امروز' }, 'در انتظار پیگیری'),
       kpi('db', pastel.purple, 'هشدار موجودی انبار', Jalali.faNum(low.length), { cls: 'flat', txt: 'کالای زیر حد' }, 'نیازمند سفارش'),
       kpi('cpu', pastel.blue, 'دستگاه‌های فعال', Jalali.faNum(active) + ' <small style="font-size:13px">از ' + Jalali.faNum(D.devices.length) + '</small>', { cls: 'up', txt: 'موجود: ' + Jalali.faNum(D.devices.length) }, 'وضعیت خطوط تولید')
@@ -756,7 +756,7 @@ var App = (function () {
     var inS = D.coups.filter(function (c) { return c.status === 'در انبار'; });
     $('#coupSum').innerHTML =
       '<span class="sum-item">کوپ در انبار <b>' + Jalali.faNum(inS.length) + '</b></span>' +
-      '<span class="sum-item">وزن در انبار <b style="color:var(--primary)">' + Jalali.faFloat(sum(inS, function (c) { return c.tons; }), 1) + ' تن</b></span>' +
+      '<span class="sum-item">وزن در انبار <b style="color:var(--primary)">' + Jalali.faFloat(sum(inS, function (c) { return c.tons; }), 3) + ' تن</b></span>' +
       '<span class="sum-item">کل کوپ‌ها <b>' + Jalali.faNum(D.coups.length) + '</b></span>' +
       '<span class="sum-item">بریده‌شده <b>' + Jalali.faNum(D.coups.length - inS.length) + '</b></span>';
 
@@ -764,13 +764,12 @@ var App = (function () {
     tb.innerHTML = rows.length ? rows.map(function (c) {
       var isCut = c.status === 'بریده‌شده';
       return '<tr><td><b>' + esc(c.code) + '</b></td><td>' + Jalali.fmt(c.date) + '</td><td>' + esc(Store.stoneName(c.stoneTypeId)) + '</td>' +
-        '<td class="num">' + Jalali.faNum(c.L) + ' × ' + Jalali.faNum(c.W) + ' × ' + Jalali.faNum(c.H) + '</td>' +
-        '<td class="num">' + Jalali.faFloat(c.tons, 1) + '</td>' +
+        '<td class="num">' + Jalali.faFloat(c.tons, 3) + '</td>' +
         '<td><span class="status-pill ' + (isCut ? 'st-done' : 'st-ok') + '">' + esc(c.status) + (isCut && c.cutDate ? ' — ' + Jalali.fmt(c.cutDate) : '') + '</span></td>' +
         '<td>' + (isCut ? '' : '<button class="row-btn" data-act="cutCoup" data-id="' + c.id + '" title="برش شد (خروج از انبار)" style="color:var(--green)">' + ICONS.check + '</button>') +
         '<button class="row-btn edit" data-act="editCoup" data-id="' + c.id + '" title="ویرایش">' + ICONS.pencil + '</button>' +
         '<button class="row-btn del" data-act="delCoup" data-id="' + c.id + '" title="حذف">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="7">کوپی ثبت نشده است.</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="6">کوپی ثبت نشده است.</td></tr>';
   }
 
   function bindCoups() {
@@ -781,7 +780,6 @@ var App = (function () {
       e.preventDefault();
       var obj = {
         code: form.code.value.trim(), date: readDate(form), stoneTypeId: form.stoneTypeId.value,
-        L: parseFloat(form.L.value) || 0, W: parseFloat(form.W.value) || 0, H: parseFloat(form.H.value) || 0,
         tons: parseFloat(form.tons.value) || 0, status: 'در انبار', cutDate: '', note: form.note.value.trim()
       };
       var id = form.id.value;
@@ -815,7 +813,7 @@ var App = (function () {
     var f = $('#coupForm');
     f.id.value = c.id; writeDate(f, c.date);
     f.code.value = c.code || ''; f.stoneTypeId.value = c.stoneTypeId;
-    f.L.value = c.L; f.W.value = c.W; f.H.value = c.H; f.tons.value = c.tons; f.note.value = c.note || '';
+    f.tons.value = c.tons; f.note.value = c.note || '';
     $('#coupFormTitle').textContent = 'ویرایش کوپ'; $('#coupSubmit').textContent = 'ذخیره تغییرات'; $('#coupCancel').classList.remove('hidden');
     $('#page-coups .card').scrollIntoView({ behavior: 'smooth' });
   }
@@ -1112,7 +1110,7 @@ var App = (function () {
   function renderSettings() {
     var D = Store.get();
     $('#setForm [name=company]').value = D.settings.company || '';
-    $('#compChip').textContent = D.settings.company || 'سنگبریار';
+    $('#compChip').textContent = D.settings.company || 'JS Analyze';
     var tb = $('#stoneTable tbody');
     tb.innerHTML = D.stoneTypes.length ? D.stoneTypes.map(function (s) {
       return '<tr><td><b>' + esc(s.name) + '</b></td>' +
@@ -1129,7 +1127,7 @@ var App = (function () {
       e.preventDefault();
       Store.get().settings.company = $('#setForm [name=company]').value.trim();
       Store.save();
-      $('#compChip').textContent = Store.get().settings.company || 'سنگبریار';
+      $('#compChip').textContent = Store.get().settings.company || 'JS Analyze';
       toast('مشخصات ذخیره شد.', 'ok');
     });
     $all('#themeChips .chip').forEach(function (c) {
@@ -1237,7 +1235,7 @@ var App = (function () {
     renderBackup();
     renderSettings();
     updateBadges();
-    $('#compChip').textContent = Store.get().settings.company || 'سنگبریار';
+    $('#compChip').textContent = Store.get().settings.company || 'JS Analyze';
     $('#todayChip').textContent = Jalali.longToday();
   }
 

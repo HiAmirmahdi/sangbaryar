@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>سنگبریار | مدیریت کارخانه سنگبری</title>
+<title>JS Analyze | آنالیز تولید و انبار</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
 </head>
 <body>
 <div class="app-frame">
@@ -12,12 +13,10 @@
   <!-- ===== منوی کناری (راست) ===== -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg>
-      </div>
+      <div class="brand-logo"><img src="assets/logo.png" alt="JS Analyze"></div>
       <div class="brand-text">
-        <span class="brand-name">سنگبریار</span>
-        <span class="brand-sub">مدیریت کارخانه سنگبری</span>
+        <span class="brand-name">JS Analyze</span>
+        <span class="brand-sub">صنایع سنگ و معدن جردن</span>
       </div>
     </div>
 
@@ -35,7 +34,7 @@
     </nav>
 
     <div class="sidebar-foot">
-      <span class="ver-chip">نسخه ۱.۲.۰</span>
+      <span class="ver-chip">نسخه ۱.۳.۰</span>
     </div>
   </aside>
 
@@ -56,7 +55,7 @@
         </button>
         <div class="user-chip">
           <div class="avatar">م</div>
-          <div class="user-meta"><span class="user-name">مدیر کارخانه</span><span class="user-role" id="compChip">سنگبریار</span></div>
+          <div class="user-meta"><span class="user-name">مدیر کارخانه</span><span class="user-role" id="compChip">JS Analyze</span></div>
         </div>
       </div>
     </header>
@@ -361,10 +360,7 @@
               <select name="jy" class="sel-jy"></select><select name="jm" class="sel-jm"></select><select name="jd" class="sel-jd"></select>
             </div></label>
             <label class="fg"><span>نوع سنگ</span><select name="stoneTypeId" required></select></label>
-            <label class="fg"><span>طول (سانتی‌متر)</span><input type="number" name="L" step="0.1" min="0" required placeholder="200"></label>
-            <label class="fg"><span>عرض (سانتی‌متر)</span><input type="number" name="W" step="0.1" min="0" required placeholder="115"></label>
-            <label class="fg"><span>ارتفاع (سانتی‌متر)</span><input type="number" name="H" step="0.1" min="0" required placeholder="150"></label>
-            <label class="fg"><span>وزن (تن)</span><input type="number" name="tons" step="0.01" min="0" required placeholder="13.5"></label>
+            <label class="fg"><span>وزن (تن — تا ۳ رقم اعشار)</span><input type="number" name="tons" step="0.001" min="0" required placeholder="13.255"></label>
             <label class="fg grow"><span>توضیحات</span><input type="text" name="note" placeholder="اختیاری — مثلاً منبع خرید"></label>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="coupSubmit">ثبت کوپ</button>
@@ -384,7 +380,7 @@
         <div class="card">
           <div class="table-wrap">
             <table class="tbl" id="coupTable">
-              <thead><tr><th>کد کوپ</th><th>تاریخ ورود</th><th>نوع سنگ</th><th>ابعاد (cm)</th><th>وزن (تن)</th><th>وضعیت</th><th></th></tr></thead>
+              <thead><tr><th>کد کوپ</th><th>تاریخ ورود</th><th>نوع سنگ</th><th>وزن (تن)</th><th>وضعیت</th><th></th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -516,7 +512,7 @@
         </div>
         <div class="card">
           <div class="card-head"><h3>درباره برنامه</h3></div>
-          <p class="muted-sm pad-x">سنگبریار نسخه ۱.۲.۰ — سامانه مدیریت تولید، انبار کوپ، وضعیت پالت‌ها، انبارداری، دستگاه‌ها و یادآوری کارخانه سنگبری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
+          <p class="muted-sm pad-x">JS Analyze نسخه ۱.۳.۰ — سامانه آنالیز تولید، انبار کوپ، وضعیت پالت‌ها، تعمیرات و نگهداری دستگاه‌ها، انبارداری و یادآوری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
         </div>
       </section>
 
