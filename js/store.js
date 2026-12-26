@@ -76,12 +76,12 @@ var Store = (function () {
       { id: 'r' + (++d.seq), name: 'انبار محصول', location: 'حیاط بارگیری' }
     ];
     var items = [
-      { name: 'تیغه برش دیسک ۱۶۰۰', unit: 'عدد', wh: 0, minQty: 5 },
-      { name: 'تیغه برش دیسک ۲۲۰۰', unit: 'عدد', wh: 0, minQty: 4 },
-      { name: 'بلبرینگ سنگین', unit: 'عدد', wh: 0, minQty: 6 },
-      { name: 'گرد ساینده', unit: 'کیلوگرم', wh: 1, minQty: 50 },
-      { name: 'پمپ آب', unit: 'عدد', wh: 1, minQty: 2 },
-      { name: 'پالت بار', unit: 'عدد', wh: 2, minQty: 20 }
+      { name: 'تیغه برش دیسک ۱۶۰۰', cat: 'مصرفی‌ها', unit: 'عدد', wh: 0, minQty: 5 },
+      { name: 'تیغه برش دیسک ۲۲۰۰', cat: 'مصرفی‌ها', unit: 'عدد', wh: 0, minQty: 4 },
+      { name: 'بلبرینگ سنگین', cat: 'قطعات یدکی', unit: 'عدد', wh: 0, minQty: 6 },
+      { name: 'گرد ساینده', cat: 'مصرفی‌ها', unit: 'کیلوگرم', wh: 1, minQty: 50 },
+      { name: 'پمپ آب', cat: 'قطعات یدکی', unit: 'عدد', wh: 1, minQty: 2 },
+      { name: 'پالت بار', cat: 'بسته‌بندی و حمل', unit: 'عدد', wh: 2, minQty: 20 }
     ];
     items.forEach(function (it) {
       d.seq += 1; it.id = 'r' + d.seq; it.warehouseId = d.warehouses[it.wh].id; it.note = '';

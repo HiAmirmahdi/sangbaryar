@@ -113,6 +113,7 @@ var App = (function () {
     remFilter: 'open',
     repRange: 'all', repFStone: 'all',
     coupFilter: 'all', coupFStone: 'all',
+    itemFCat: 'all',
     charts: {}
   };
 
@@ -583,6 +584,12 @@ var App = (function () {
     fillSelect($('#itemForm [name=warehouseId]'), D.warehouses);
     fillSelect($('#txnForm [name=itemId]'), D.items);
 
+    // عنوان‌های تعریف‌شده (برای فیلتر و پیشنهاد هنگام تایپ)
+    var cats = D.items.map(function (it) { return (it.cat || '').trim(); }).filter(function (c) { return c; });
+    var uniq = cats.filter(function (c, i) { return cats.indexOf(c) === i; }).sort();
+    $('#catList').innerHTML = uniq.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    fillSelect($('#itemFCat'), uniq.map(function (c) { return { id: c, name: c }; }), 'all', 'همه عناوین', ui.itemFCat);
+
     // موجودی
     var tb = $('#stockTable tbody');
     tb.innerHTML = D.items.length ? D.items.map(function (it) {
@@ -593,17 +600,22 @@ var App = (function () {
       else if (s.balance <= 0) { st = 'خالی'; cls = 'st-mid'; }
       else { st = 'مناسب'; cls = 'st-ok'; }
       var q = ui.search.trim();
-      if (q && (it.name + ' ' + Store.whName(it.warehouseId)).indexOf(q) < 0) return '';
-      return '<tr><td><b>' + esc(it.name) + '</b></td><td>' + esc(Store.whName(it.warehouseId)) + '</td><td>' + esc(it.unit) + '</td><td class="num">' + Jalali.faFloat(s.in, 1) + '</td><td class="num">' + Jalali.faFloat(s.out, 1) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(s.balance, 1) + '</td><td>' + (min ? Jalali.faFloat(min, 0) : '—') + '</td><td><span class="status-pill ' + cls + '">' + st + '</span></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="8">کالایی ثبت نشده است.</td></tr>';
+      if (q && (it.name + ' ' + (it.cat || '') + ' ' + Store.whName(it.warehouseId)).indexOf(q) < 0) return '';
+      return '<tr><td><b>' + esc(it.name) + '</b></td><td>' + esc(it.cat || '—') + '</td><td>' + esc(Store.whName(it.warehouseId)) + '</td><td>' + esc(it.unit) + '</td><td class="num">' + Jalali.faFloat(s.in, 1) + '</td><td class="num">' + Jalali.faFloat(s.out, 1) + '</td><td class="num" style="color:var(--primary)">' + Jalali.faFloat(s.balance, 1) + '</td><td>' + (min ? Jalali.faFloat(min, 0) : '—') + '</td><td><span class="status-pill ' + cls + '">' + st + '</span></td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="9">کالایی ثبت نشده است.</td></tr>';
 
     // کالاها
     tb = $('#itemTable tbody');
-    tb.innerHTML = D.items.length ? D.items.map(function (it) {
+    tb.innerHTML = D.items.length ? D.items.filter(function (it) {
+      if (ui.itemFCat !== 'all' && (it.cat || '').trim() !== ui.itemFCat) return false;
+      var q = ui.search.trim();
+      if (q && (it.name + ' ' + (it.cat || '') + ' ' + Store.whName(it.warehouseId) + ' ' + (it.note || '')).indexOf(q) < 0) return false;
+      return true;
+    }).map(function (it) {
       var s = Store.stockOf(it.id);
-      return '<tr><td><b>' + esc(it.name) + '</b></td><td>' + esc(Store.whName(it.warehouseId)) + '</td><td>' + esc(it.unit) + '</td><td>' + (it.minQty ? Jalali.faFloat(it.minQty, 0) : '—') + '</td><td class="num">' + Jalali.faFloat(s.balance, 1) + '</td><td class="muted-sm">' + esc(it.note || '') + '</td>' +
+      return '<tr><td><b>' + esc(it.name) + '</b></td><td>' + esc(it.cat || '—') + '</td><td>' + esc(Store.whName(it.warehouseId)) + '</td><td>' + esc(it.unit) + '</td><td>' + (it.minQty ? Jalali.faFloat(it.minQty, 0) : '—') + '</td><td class="num">' + Jalali.faFloat(s.balance, 1) + '</td><td class="muted-sm">' + esc(it.note || '') + '</td>' +
         '<td><button class="row-btn edit" data-act="editItem" data-id="' + it.id + '">' + ICONS.pencil + '</button><button class="row-btn del" data-act="delItem" data-id="' + it.id + '">' + ICONS.trash + '</button></td></tr>';
-    }).join('') : '<tr class="empty-row"><td colspan="7">کالایی ثبت نشده است.</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="8">کالایی ثبت نشده است.</td></tr>';
 
     // تراکنش‌ها
     var rk = Store.rangeKeys(ui.txnRange);
@@ -644,7 +656,7 @@ var App = (function () {
     var itemForm = $('#itemForm');
     itemForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var obj = { name: itemForm.name.value.trim(), warehouseId: itemForm.warehouseId.value, unit: itemForm.unit.value, minQty: parseFloat(itemForm.minQty.value) || 0, note: itemForm.note.value.trim() };
+      var obj = { name: itemForm.name.value.trim(), cat: itemForm.cat.value.trim(), warehouseId: itemForm.warehouseId.value, unit: itemForm.unit.value, minQty: parseFloat(itemForm.minQty.value) || 0, note: itemForm.note.value.trim() };
       if (itemForm.id.value) { Store.update('items', itemForm.id.value, obj); toast('کالا ویرایش شد.', 'ok'); }
       else { Store.add('items', obj); toast('کالا ثبت شد.', 'ok'); }
       resetItemForm(); renderWarehouse();
@@ -671,6 +683,7 @@ var App = (function () {
     });
     $('#txnFType').addEventListener('change', function () { ui.txnFType = this.value; renderWarehouse(); });
     $('#txnFItem').addEventListener('change', function () { ui.txnFItem = this.value; renderWarehouse(); });
+    $('#itemFCat').addEventListener('change', function () { ui.itemFCat = this.value; renderWarehouse(); });
 
     // انبار
     var whForm = $('#whForm');
@@ -694,7 +707,7 @@ var App = (function () {
   function editItem(id) {
     var it = Store.byId('items', id); if (!it) return;
     var f = $('#itemForm');
-    f.id.value = it.id; f.name.value = it.name; f.warehouseId.value = it.warehouseId; f.unit.value = it.unit; f.minQty.value = it.minQty || ''; f.note.value = it.note || '';
+    f.id.value = it.id; f.name.value = it.name; f.cat.value = it.cat || ''; f.warehouseId.value = it.warehouseId; f.unit.value = it.unit; f.minQty.value = it.minQty || ''; f.note.value = it.note || '';
     $('#itemFormTitle').textContent = 'ویرایش کالا'; $('#itemSubmit').textContent = 'ذخیره تغییرات'; $('#itemCancel').classList.remove('hidden');
     $('#whTabs [data-tab="items"]').click();
   }
@@ -751,7 +764,7 @@ var App = (function () {
       var q = ui.search.trim();
       if (q && ((c.code || '') + ' ' + Store.stoneName(c.stoneTypeId) + ' ' + (c.note || '')).indexOf(q) < 0) return false;
       return true;
-    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    }).sort(function (a, b) { return (a.date + (a.code || '')) < (b.date + (b.code || '')) ? 1 : -1; });
 
     var inS = D.coups.filter(function (c) { return c.status === 'در انبار'; });
     $('#coupSum').innerHTML =

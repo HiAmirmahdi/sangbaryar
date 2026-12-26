@@ -233,10 +233,11 @@ var Reports = (function () {
     var rows = D.items.map(function (it) {
       var s = Store.stockOf(it.id), min = Number(it.minQty) || 0;
       var st = (min > 0 && s.balance < min) ? 'کمبود — سفارش داده شود' : (min > 0 && s.balance === min) ? 'مرز هشدار' : (s.balance <= 0 ? 'خالی' : 'مناسب');
-      return { name: it.name, wh: Store.whName(it.warehouseId), unit: it.unit, tin: s.in, tout: s.out, bal: s.balance, min: min, st: st };
+      return { name: it.name, cat: it.cat || '', wh: Store.whName(it.warehouseId), unit: it.unit, tin: s.in, tout: s.out, bal: s.balance, min: min, st: st };
     });
     var cols = [
       { label: 'کالا', key: 'name', fmt: function (r) { return esc(r.name); } },
+      { label: 'عنوان', key: 'cat', fmt: function (r) { return r.cat ? esc(r.cat) : '—'; } },
       { label: 'انبار', key: 'wh', fmt: function (r) { return esc(r.wh); } },
       { label: 'واحد', key: 'unit', fmt: function (r) { return esc(r.unit); } },
       { label: 'جمع ورود', key: 'tin', fmt: function (r) { return Jalali.faFloat(r.tin, 1); } },
@@ -419,7 +420,7 @@ var Reports = (function () {
         tons: c.tons,
         status: c.status, cut: c.cutDate ? Jalali.fmt(c.cutDate) : '—'
       };
-    });
+    }).sort(function (a, b) { return (a.date + (a.code || '')) < (b.date + (b.code || '')) ? 1 : -1; });
     var inS = rows.filter(function (r) { return r.status === 'در انبار'; });
     var wIn = inS.reduce(function (a, r) { return a + (Number(r.tons) || 0); }, 0);
     var cols = [

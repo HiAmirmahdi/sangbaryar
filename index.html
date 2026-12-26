@@ -34,7 +34,7 @@
     </nav>
 
     <div class="sidebar-foot">
-      <span class="ver-chip">نسخه ۱.۳.۰</span>
+      <span class="ver-chip">نسخه ۱.۴.۰</span>
     </div>
   </aside>
 
@@ -245,7 +245,7 @@
           <div class="card">
             <div class="table-wrap">
               <table class="tbl" id="stockTable">
-                <thead><tr><th>کالا</th><th>انبار</th><th>واحد</th><th>جمع ورود</th><th>جمع خروج</th><th>موجودی</th><th>حد هشدار</th><th>وضعیت</th></tr></thead>
+                <thead><tr><th>کالا</th><th>عنوان</th><th>انبار</th><th>واحد</th><th>جمع ورود</th><th>جمع خروج</th><th>موجودی</th><th>حد هشدار</th><th>وضعیت</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -258,6 +258,7 @@
             <form id="itemForm" class="form-grid">
               <input type="hidden" name="id">
               <label class="fg"><span>نام کالا</span><input type="text" name="name" required placeholder="مثلاً تیغه برش"></label>
+              <label class="fg"><span>عنوان (دسته)</span><input type="text" name="cat" list="catList" placeholder="مثلاً مصرفی‌ها، قطعات یدکی"></label>
               <label class="fg"><span>انبار</span><select name="warehouseId" required></select></label>
               <label class="fg"><span>واحد شمارش</span><select name="unit"><option>عدد</option><option>جفت</option><option>بسته</option><option>کیلوگرم</option><option>متر</option><option>لیتر</option></select></label>
               <label class="fg"><span>حد هشدار موجودی</span><input type="number" name="minQty" min="0" step="0.01" placeholder="0"></label>
@@ -268,10 +269,12 @@
               </div>
             </form>
           </div>
+          <datalist id="catList"></datalist>
           <div class="card">
+            <div class="card-head"><h3>کالاها</h3><select id="itemFCat"></select></div>
             <div class="table-wrap">
               <table class="tbl" id="itemTable">
-                <thead><tr><th>کالا</th><th>انبار</th><th>واحد</th><th>حد هشدار</th><th>موجودی فعلی</th><th>توضیح</th><th></th></tr></thead>
+                <thead><tr><th>کالا</th><th>عنوان</th><th>انبار</th><th>واحد</th><th>حد هشدار</th><th>موجودی فعلی</th><th>توضیح</th><th></th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -512,7 +515,7 @@
         </div>
         <div class="card">
           <div class="card-head"><h3>درباره برنامه</h3></div>
-          <p class="muted-sm pad-x">JS Analyze نسخه ۱.۳.۰ — سامانه آنالیز تولید، انبار کوپ، وضعیت پالت‌ها، تعمیرات و نگهداری دستگاه‌ها، انبارداری و یادآوری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
+          <p class="muted-sm pad-x">JS Analyze نسخه ۱.۴.۰ — سامانه آنالیز تولید، انبار کوپ، وضعیت پالت‌ها، تعمیرات و نگهداری دستگاه‌ها، انبارداری و یادآوری. تمام داده‌ها به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود.</p>
         </div>
       </section>
 
